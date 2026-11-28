@@ -1,0 +1,50 @@
+using CodeClash.Data.Models;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace CodeClash.Data;
+
+public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
+{
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<Competition> Competitions { get; set; } = null!;
+    public DbSet<Team> Teams { get; set; } = null!;
+    public DbSet<TeamMember> TeamMembers { get; set; } = null!;
+    public DbSet<ProjectSubmission> ProjectSubmissions { get; set; } = null!;
+    public DbSet<JudgeReview> JudgeReviews { get; set; } = null!;
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        // Връзка 1:1 между Team и ProjectSubmission
+        builder.Entity<Team>()
+            .HasOne(t => t.ProjectSubmission)
+            .WithOne(ps => ps.Team)
+            .HasForeignKey<ProjectSubmission>(ps => ps.TeamId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Забрана на множествено каскадно изтриване (Multiple Cascade Paths) в SQL Server
+        builder.Entity<JudgeReview>()
+            .HasOne(jr => jr.ProjectSubmission)
+            .WithMany(ps => ps.Reviews)
+            .HasForeignKey(jr => jr.ProjectSubmissionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<JudgeReview>()
+            .HasOne(jr => jr.Judge)
+            .WithMany(u => u.Reviews)
+            .HasForeignKey(jr => jr.JudgeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<Team>()
+            .HasOne(t => t.MentorUser)
+            .WithMany(u => u.ManagedTeams)
+            .HasForeignKey(t => t.MentorUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+}
