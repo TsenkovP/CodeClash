@@ -1,0 +1,67 @@
+@model TeamDetailsViewModel
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<div class="row g-4">
+    <div class="col-md-7">
+        <div class="card shadow-sm p-4">
+            <h2>@Model.Name</h2>
+            <p class="text-muted">Състезание: <strong>@Model.CompetitionTitle</strong></p>
+            <p><strong>Ментор:</strong> @Model.MentorName (@Model.ContactEmail)</p>
+            <hr />
+            <h5>Състезатели в отбора</h5>
+            <ul class="list-group mb-3">
+                @foreach (var m in Model.Members)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>@m.FullName (@m.SchoolOrUniversity)</span>
+                        @if (m.Grade.HasValue)
+                        {
+                            <span class="badge bg-secondary">@m.Grade. клас</span>
+                        }
+                    </li>
+                }
+            </ul>
+
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <form asp-action="AddMember" method="post" class="row g-2">
+                    <input type="hidden" name="teamId" value="@Model.Id" />
+                    <div class="col-md-5">
+                        <input name="fullName" class="form-control form-control-sm" placeholder="Три имена" required />
+                    </div>
+                    <div class="col-md-4">
+                        <input name="schoolOrUniversity" class="form-control form-control-sm" placeholder="Училище / ВУЗ" />
+                    </div>
+                    <div class="col-md-2">
+                        <input name="grade" type="number" min="1" max="12" class="form-control form-control-sm" placeholder="Клас" />
+                    </div>
+                    <div class="col-md-1">
+                        <button type="submit" class="btn btn-sm btn-primary">+</button>
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+
+    <div class="col-md-5">
+        <div class="card shadow-sm p-4">
+            <h4>Предаден проект</h4>
+            @if (Model.SubmissionId.HasValue)
+            {
+                <p class="fw-bold mt-2">@Model.ProjectTitle</p>
+                <p>Оценка: <span class="badge bg-primary fs-6">@(Model.Score.HasValue ? $"{Model.Score:F1} т." : "Неоценен")</span></p>
+                <a asp-controller="ProjectSubmissions" asp-action="Details" asp-route-id="@Model.SubmissionId" class="btn btn-outline-primary">Преглед и оценки от жури</a>
+            }
+            else
+            {
+                <p class="text-muted mt-2">Все още няма качен проект за този отбор.</p>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a asp-controller="ProjectSubmissions" asp-action="Submit" asp-route-teamId="@Model.Id" class="btn btn-success">Предай проект</a>
+                }
+            }
+        </div>
+    </div>
+</div>

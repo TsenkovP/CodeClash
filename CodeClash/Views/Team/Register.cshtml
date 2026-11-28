@@ -1,0 +1,36 @@
+@model TeamFormModel
+@{
+    ViewData["Title"] = "Регистрация на отбор";
+}
+
+<h2 class="mb-4">Регистрация на нов отбор</h2>
+
+<form method="post" class="col-md-6">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="mb-3">
+        <label asp-for="CompetitionId" class="form-label"></label>
+        <select asp-for="CompetitionId" asp-items="ViewBag.Competitions" class="form-select"></select>
+        <span asp-validation-for="CompetitionId" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="MentorName" class="form-label"></label>
+        <input asp-for="MentorName" class="form-control" />
+        <span asp-validation-for="MentorName" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="ContactEmail" class="form-label"></label>
+        <input asp-for="ContactEmail" class="form-control" />
+        <span asp-validation-for="ContactEmail" class="text-danger"></span>
+    </div>
+    <button type="submit" class="btn btn-success">Регистрирай отбор</button>
+    <a asp-action="Index" class="btn btn-secondary">Отказ</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

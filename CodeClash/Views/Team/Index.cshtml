@@ -1,0 +1,43 @@
+@model IEnumerable<TeamAllViewModel>
+@{
+    ViewData["Title"] = "Отбори";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Регистрирани отбори</h2>
+    <a asp-action="Register" class="btn btn-primary">+ Регистрирай отбор</a>
+</div>
+
+<table class="table table-hover shadow-sm bg-white">
+    <thead class="table-dark">
+        <tr>
+            <th>Отбор</th>
+            <th>Състезание</th>
+            <th>Ментор</th>
+            <th>Участници</th>
+            <th>Проект</th>
+            <th>Оценка</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var team in Model)
+        {
+            <tr>
+                <td class="fw-bold">@team.Name</td>
+                <td>@team.CompetitionTitle</td>
+                <td>@team.MentorName</td>
+                <td>@team.MembersCount</td>
+                <td>
+                    <span class="badge @(team.HasSubmission ? "bg-success" : "bg-warning text-dark")">
+                        @(team.HasSubmission ? "Предаден" : "Очаква се")
+                    </span>
+                </td>
+                <td>@(team.Score.HasValue ? $"{team.Score:F1} т." : "-")</td>
+                <td>
+                    <a asp-action="Details" asp-route-id="@team.Id" class="btn btn-sm btn-outline-primary">Детайли</a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
