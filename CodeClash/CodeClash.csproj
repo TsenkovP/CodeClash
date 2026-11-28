@@ -18,4 +18,12 @@
       </PackageReference>
     </ItemGroup>
 
-</Project>
+    <ItemGroup>
+      <ProjectReference Include="..\CodeClash.Common\CodeClash.Common.csproj" />
+      <ProjectReference Include="..\CodeClash.Data\CodeClash.Data.csproj" />
+      <ProjectReference Include="..\CodeClash.Data.Models\CodeClash.Data.Models.csproj" />
+      <ProjectReference Include="..\CodeClash.Services.Data\CodeClash.Services.Data.csproj" />
+      <ProjectReference Include="..\CodeClash.Web.ViewModels\CodeClash.Web.ViewModels.csproj" />
+    </ItemGroup>
+
+    </Project>

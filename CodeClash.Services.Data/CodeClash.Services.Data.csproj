@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+      <ProjectReference Include="..\CodeClash.Common\CodeClash.Common.csproj" />
+      <ProjectReference Include="..\CodeClash.Data\CodeClash.Data.csproj" />
+      <ProjectReference Include="..\CodeClash.Data.Models\CodeClash.Data.Models.csproj" />
+      <ProjectReference Include="..\CodeClash.Web.ViewModels\CodeClash.Web.ViewModels.csproj" />
+    </ItemGroup>
+
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    </Project>
