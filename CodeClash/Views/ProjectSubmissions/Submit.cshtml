@@ -1,0 +1,36 @@
+@model SubmissionFormModel
+@{
+    ViewData["Title"] = "Предаване на проект";
+}
+
+<h2 class="mb-4">Предаване на решение</h2>
+
+<form method="post" class="col-md-6">
+    <input type="hidden" asp-for="TeamId" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="mb-3">
+        <label asp-for="ProjectTitle" class="form-label"></label>
+        <input asp-for="ProjectTitle" class="form-control" />
+        <span asp-validation-for="ProjectTitle" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="GitHubUrl" class="form-label"></label>
+        <input asp-for="GitHubUrl" class="form-control" placeholder="https://github.com/..." />
+        <span asp-validation-for="GitHubUrl" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="LiveDemoUrl" class="form-label"></label>
+        <input asp-for="LiveDemoUrl" class="form-control" />
+        <span asp-validation-for="LiveDemoUrl" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Summary" class="form-label"></label>
+        <textarea asp-for="Summary" class="form-control" rows="4"></textarea>
+        <span asp-validation-for="Summary" class="text-danger"></span>
+    </div>
+    <button type="submit" class="btn btn-success">Изпрати проекта</button>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

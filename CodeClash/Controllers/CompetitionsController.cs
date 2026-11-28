@@ -1,48 +1,36 @@
+using CodeClash.Services.Data.Interfaces;
+using CodeClash.Web.ViewModels.Competitions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using CodeClash.Data;
-using CodeClash.Models;
+using static CodeClash.Common.GeneralApplicationConstants;
 
 namespace CodeClash.Controllers;
 
 public class CompetitionsController : Controller
 {
-    private readonly ApplicationDbContext _context;
+    private readonly ICompetitionService competitionService;
 
-    public CompetitionsController(ApplicationDbContext context)
+    public CompetitionsController(ICompetitionService competitionService)
     {
-        _context = context;
+        this.competitionService = competitionService;
     }
 
-    // GET: Competitions
-    public async Task<IActionResult> Index(string? searchTerm)
+    [HttpGet]
+    public async Task<IActionResult> Index([FromQuery] CompetitionsQueryModel query)
     {
-        var query = _context.Competitions.Include(c => c.Teams).AsQueryable();
+        var result = await this.competitionService.AllAsync(
+            query.SearchTerm,
+            query.OnlyOpen,
+            query.CurrentPage,
+            DefaultPageSize);
 
-        if (!string.IsNullOrWhiteSpace(searchTerm))
-        {
-            query = query.Where(c => c.Title.Contains(searchTerm) || 
-                                     (c.Description != null && c.Description.Contains(searchTerm)));
-        }
-
-        ViewData["CurrentFilter"] = searchTerm;
-
-        var competitions = await query.OrderBy(c => c.EventDate).ToListAsync();
-        return View(competitions);
+        return View(result);
     }
 
-    public async Task<IActionResult> Details(int? id)
+    [HttpGet]
+    public async Task<IActionResult> Details(int id)
     {
-        if (id == null)
-        {
-            return NotFound();
-        }
-
-        var competition = await _context.Competitions
-            .Include(c => c.Teams)
-                .ThenInclude(t => t.Submission)
-            .FirstOrDefaultAsync(m => m.Id == id);
-
+        var competition = await this.competitionService.GetByIdAsync(id);
         if (competition == null)
         {
             return NotFound();
@@ -51,103 +39,58 @@ public class CompetitionsController : Controller
         return View(competition);
     }
 
+    [HttpGet]
+    [Authorize(Roles = AdminRoleName)]
     public IActionResult Create()
     {
-        return View(new Competition
-        {
-            EventDate = DateTime.Today.AddDays(14),
-            IsOpenForRegistration = true,
-            MaxTeamMembers = 4
-        });
+        return View(new CompetitionFormModel());
     }
 
     [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("Title,Description,EventDate,IsOpenForRegistration,MaxTeamMembers")] Competition competition)
+    public async Task<IActionResult> Create(CompetitionFormModel model)
     {
-        if (ModelState.IsValid)
+        if (!ModelState.IsValid)
         {
-            _context.Add(competition);
-            await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Index));
+            return View(model);
         }
-        return View(competition);
+
+        int newId = await this.competitionService.CreateAsync(model);
+        TempData["SuccessMessage"] = "Състезанието беше създадено успешно!";
+        return RedirectToAction(nameof(Details), new { id = newId });
     }
 
-    public async Task<IActionResult> Edit(int? id)
+    [HttpGet]
+    [Authorize(Roles = AdminRoleName)]
+    public async Task<IActionResult> Edit(int id)
     {
-        if (id == null)
+        var model = await this.competitionService.GetForEditAsync(id);
+        if (model == null)
         {
             return NotFound();
         }
 
-        var competition = await _context.Competitions.FindAsync(id);
-        if (competition == null)
-        {
-            return NotFound();
-        }
-        return View(competition);
+        return View(model);
     }
-    
+
     [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, [Bind("Id,Title,Description,EventDate,IsOpenForRegistration,MaxTeamMembers")] Competition competition)
+    public async Task<IActionResult> Edit(int id, CompetitionFormModel model)
     {
-        if (id != competition.Id)
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        bool updated = await this.competitionService.EditAsync(id, model);
+        if (!updated)
         {
             return NotFound();
         }
 
-        if (ModelState.IsValid)
-        {
-            try
-            {
-                _context.Update(competition);
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!await _context.Competitions.AnyAsync(e => e.Id == competition.Id))
-                {
-                    return NotFound();
-                }
-                throw;
-            }
-            return RedirectToAction(nameof(Index));
-        }
-        return View(competition);
-    }
-
-    public async Task<IActionResult> Delete(int? id)
-    {
-        if (id == null)
-        {
-            return NotFound();
-        }
-
-        var competition = await _context.Competitions
-            .Include(c => c.Teams)
-            .FirstOrDefaultAsync(m => m.Id == id);
-
-        if (competition == null)
-        {
-            return NotFound();
-        }
-
-        return View(competition);
-    }
-
-    [HttpPost, ActionName("Delete")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteConfirmed(int id)
-    {
-        var competition = await _context.Competitions.FindAsync(id);
-        if (competition != null)
-        {
-            _context.Competitions.Remove(competition);
-            await _context.SaveChangesAsync();
-        }
-
-        return RedirectToAction(nameof(Index));
+        TempData["SuccessMessage"] = "Промените по състезанието са запазени.";
+        return RedirectToAction(nameof(Details), new { id });
     }
 }

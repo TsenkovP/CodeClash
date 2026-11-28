@@ -1,8 +1,18 @@
-﻿@model ErrorViewModel
+﻿Razor CSHTML
+@model ErrorViewModel
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = "Възникна грешка";
 }
 
+<div class="container py-5 text-center">
+    <h1 class="display-4 text-danger fw-bold">Грешка @Model.StatusCode</h1>
+    <p class="lead mt-3">@Model.Message</p>
+    @if (Model.ShowRequestId)
+    {
+        <p class="text-muted small">ID на заявката: <code>@Model.RequestId</code></p>
+    }
+    <a asp-controller="Home" asp-action="Index" class="btn btn-primary mt-3">Към началната страница</a>
+</div>
 <h1 class="text-danger">Error.</h1>
 <h2 class="text-danger">An error occurred while processing your request.</h2>
 
