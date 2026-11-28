@@ -1,0 +1,92 @@
+using System.Security.Claims;
+using CodeClash.Services.Data.Interfaces;
+using CodeClash.Web.ViewModels.Arena;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using static CodeClash.Common.GeneralApplicationConstants;
+
+namespace CodeClash.Controllers;
+
+public class ArenaController : Controller
+{
+    private readonly IArenaService arenaService;
+    private readonly ICompetitionService competitionService;
+
+    public ArenaController(IArenaService arenaService, ICompetitionService competitionService)
+    {
+        this.arenaService = arenaService;
+        this.competitionService = competitionService;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Index()
+    {
+        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var problems = await this.arenaService.GetAllProblemsAsync(userId);
+        return View(problems);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Solve(int id)
+    {
+        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var model = await this.arenaService.GetProblemForSolveAsync(id, userId);
+        if (model == null)
+        {
+            return NotFound();
+        }
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Submit(int id, string sourceCode)
+    {
+        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(sourceCode))
+        {
+            TempData["ErrorMessage"] = "Моля, въведете решение преди изпращане.";
+            return RedirectToAction(nameof(Solve), new { id });
+        }
+
+        var result = await this.arenaService.EvaluateSubmissionAsync(id, sourceCode, userId);
+        TempData[result.Status == CodeClash.Common.Enums.SubmissionStatus.Accepted ? "SuccessMessage" : "ErrorMessage"] =
+            $"Резултат: {result.Status} ({result.PassedTests}/{result.TotalTests} теста, {result.EarnedPoints} т., {result.ExecutionTimeMs} ms)";
+
+        return RedirectToAction(nameof(Solve), new { id });
+    }
+
+    [HttpGet]
+    [Authorize(Roles = AdminRoleName)]
+    public async Task<IActionResult> Create()
+    {
+        var comps = await this.competitionService.AllAsync(itemsPerPage: 100);
+        ViewBag.Competitions = new SelectList(comps.Competitions, "Id", "Title");
+        return View(new CodingProblemFormModel());
+    }
+
+    [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(CodingProblemFormModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            var comps = await this.competitionService.AllAsync(itemsPerPage: 100);
+            ViewBag.Competitions = new SelectList(comps.Competitions, "Id", "Title");
+            return View(model);
+        }
+
+        int id = await this.arenaService.CreateProblemAsync(model);
+        TempData["SuccessMessage"] = "Задачата беше създадена успешно!";
+        return RedirectToAction(nameof(Solve), new { id });
+    }
+}

@@ -1,0 +1,63 @@
+@using CodeClash.Common.Enums
+@model IEnumerable<CodeClash.Web.ViewModels.Arena.CodingProblemListViewModel>
+@{
+    ViewData["Title"] = "Арена за задачи (C# & SQL)";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">CodeClash Arena — C# & SQL Задачи</h2>
+        <p class="text-muted mb-0">Решавайте задачи в реално време с автоматична проверка на тестове</p>
+    </div>
+    @if (User.IsInRole(AdminRoleName))
+    {
+        <a asp-action="Create" class="btn btn-success">+ Нова задача</a>
+    }
+</div>
+
+<div class="table-responsive shadow-sm bg-white rounded">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-dark">
+            <tr>
+                <th>Статус</th>
+                <th>Задача</th>
+                <th>Език</th>
+                <th>Състезание</th>
+                <th>Точки</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in Model)
+            {
+                <tr>
+                    <td>
+                        @if (p.IsSolved)
+                        {
+                            <span class="badge bg-success">Решена</span>
+                        }
+                        else if (p.BestUserPoints > 0)
+                        {
+                            <span class="badge bg-warning text-dark">Частично</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-light text-secondary border">Нерешена</span>
+                        }
+                    </td>
+                    <td class="fw-bold">@p.Title</td>
+                    <td>
+                        <span class="badge @(p.Language == ProblemLanguage.CSharp ? "bg-primary" : "bg-info text-dark")">
+                            @(p.Language == ProblemLanguage.CSharp ? "C# (.NET 9)" : "SQL (SQLite)")
+                        </span>
+                    </td>
+                    <td class="text-muted">@(p.CompetitionTitle ?? "Свободна тренировка")</td>
+                    <td><strong>@p.BestUserPoints</strong> / @p.MaxPoints т.</td>
+                    <td class="text-end">
+                        <a asp-action="Solve" asp-route-id="@p.Id" class="btn btn-sm btn-primary">Решавай</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,116 @@
+@using CodeClash.Common.Enums
+@model CodeClash.Web.ViewModels.Arena.CodingProblemSolveViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    string monacoLang = Model.Language == ProblemLanguage.CSharp ? "csharp" : "sql";
+}
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card shadow-sm p-4 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="badge @(Model.Language == ProblemLanguage.CSharp ? "bg-primary" : "bg-info text-dark")">
+                    @(Model.Language == ProblemLanguage.CSharp ? "C# (.NET 9)" : "SQL")
+                </span>
+                <span class="text-muted small">Макс. точки: <strong>@Model.MaxPoints</strong> | Лимит: @Model.TimeLimitMs ms</span>
+            </div>
+            <h3>@Model.Title</h3>
+            <hr />
+            <div style="white-space: pre-line;">@Model.Description</div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.SetupSqlScript))
+            {
+                <h6 class="mt-4 fw-bold">Схема и начални данни (SQL):</h6>
+                <pre class="bg-light p-2 border rounded small"><code>@Model.SetupSqlScript</code></pre>
+            }
+
+            @if (Model.SampleTests.Any())
+            {
+                <h6 class="mt-4 fw-bold">Примерни тестове:</h6>
+                @foreach (var sample in Model.SampleTests)
+                {
+                    <div class="border rounded p-2 mb-2 bg-light small">
+                        @if (!string.IsNullOrWhiteSpace(sample.Input))
+                        {
+                            <div><strong>Вход:</strong></div>
+                            <pre class="mb-1">@sample.Input</pre>
+                        }
+                        <div><strong>Очакван изход:</strong></div>
+                        <pre class="mb-0 text-success">@sample.ExpectedOutput</pre>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow-sm p-3 mb-4">
+            <form id="solveForm" asp-action="Submit" asp-route-id="@Model.Id" method="post">
+                <input type="hidden" id="sourceCodeInput" name="sourceCode" value="@Model.SourceCode" />
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold">Редактор на код (@monacoLang.ToUpper())</span>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <button type="submit" class="btn btn-success px-4">Изпрати решение</button>
+                    }
+                    else
+                    {
+                        <a asp-area="Identity" asp-page="/Account/Login" class="btn btn-outline-primary btn-sm">Влезте, за да изпратите</a>
+                    }
+                </div>
+                <div id="monaco-editor" style="height: 380px; border: 1px solid #dee2e6; border-radius: 6px;"></div>
+            </form>
+        </div>
+
+        <h5 class="mb-2">Моите последни решения</h5>
+        <table class="table table-sm table-bordered bg-white shadow-sm">
+            <thead class="table-light">
+                <tr>
+                    <th>Статус</th>
+                    <th>Тестове</th>
+                    <th>Точки</th>
+                    <th>Време</th>
+                    <th>Детайли</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var sub in Model.MySubmissions)
+                {
+                    <tr>
+                        <td>
+                            <span class="badge @(sub.Status == SubmissionStatus.Accepted ? "bg-success" : "bg-danger")">
+                                @sub.Status
+                            </span>
+                        </td>
+                        <td>@sub.PassedTests / @sub.TotalTests</td>
+                        <td class="fw-bold">@sub.EarnedPoints т.</td>
+                        <td>@sub.ExecutionTimeMs ms</td>
+                        <td class="small" style="white-space: pre-line;">@sub.FeedbackMessage</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js"></script>
+    <script>
+        require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs' } });
+        require(['vs/editor/editor.main'], function () {
+            const hiddenInput = document.getElementById('sourceCodeInput');
+            const editor = monaco.editor.create(document.getElementById('monaco-editor'), {
+                value: hiddenInput.value,
+                language: '@monacoLang',
+                theme: 'vs-dark',
+                automaticLayout: true,
+                fontSize: 14,
+                minimap: { enabled: false }
+            });
+
+            document.getElementById('solveForm').addEventListener('submit', function () {
+                hiddenInput.value = editor.getValue();
+            });
+        });
+    </script>
+}

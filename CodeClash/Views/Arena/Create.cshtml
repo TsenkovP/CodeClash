@@ -1,0 +1,81 @@
+@using CodeClash.Common.Enums
+@model CodeClash.Web.ViewModels.Arena.CodingProblemFormModel
+@{
+    ViewData["Title"] = "Нова задача (C# / SQL)";
+}
+
+<h2 class="mb-4">Създаване на състезателна задача</h2>
+
+<form method="post" class="col-lg-8">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="row g-3 mb-3">
+        <div class="col-md-8">
+            <label asp-for="Title" class="form-label"></label>
+            <input asp-for="Title" class="form-control" />
+            <span asp-validation-for="Title" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Language" class="form-label"></label>
+            <select asp-for="Language" asp-items="Html.GetEnumSelectList<ProblemLanguage>()" class="form-select"></select>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control" rows="4"></textarea>
+        <span asp-validation-for="Description" class="text-danger"></span>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <label asp-for="MaxPoints" class="form-label"></label>
+            <input asp-for="MaxPoints" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label asp-for="CompetitionId" class="form-label"></label>
+            <select asp-for="CompetitionId" asp-items="ViewBag.Competitions" class="form-select">
+                <option value="">-- Свободна тренировка --</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="StarterCode" class="form-label"></label>
+        <textarea asp-for="StarterCode" class="form-control font-monospace" rows="4"></textarea>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="SetupSqlScript" class="form-label"></label>
+        <textarea asp-for="SetupSqlScript" class="form-control font-monospace" rows="4" placeholder="CREATE TABLE Students (Id INT, Name TEXT, Grade REAL); INSERT INTO Students VALUES (1, 'Ivan', 5.50);"></textarea>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <label asp-for="SampleInput" class="form-label"></label>
+            <textarea asp-for="SampleInput" class="form-control font-monospace" rows="3"></textarea>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="SampleExpectedOutput" class="form-label"></label>
+            <textarea asp-for="SampleExpectedOutput" class="form-control font-monospace" rows="3"></textarea>
+            <span asp-validation-for="SampleExpectedOutput" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <label asp-for="HiddenInput" class="form-label"></label>
+            <textarea asp-for="HiddenInput" class="form-control font-monospace" rows="3"></textarea>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="HiddenExpectedOutput" class="form-label"></label>
+            <textarea asp-for="HiddenExpectedOutput" class="form-control font-monospace" rows="3"></textarea>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-success">Създай задача</button>
+    <a asp-action="Index" class="btn btn-secondary">Отказ</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
