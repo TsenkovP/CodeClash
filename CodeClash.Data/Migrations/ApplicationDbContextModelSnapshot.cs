@@ -101,6 +101,98 @@ namespace CodeClash.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("CodeClash.Data.Models.CodeSubmission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CodingProblemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EarnedPoints")
+                        .HasColumnType("int");
+
+                    b.Property<long>("ExecutionTimeMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("FeedbackMessage")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("PassedTests")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SourceCode")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SubmittedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TotalTests")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodingProblemId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CodeSubmissions");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.CodingProblem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CompetitionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Language")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxPoints")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SetupSqlScript")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("StarterCode")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TimeLimitMs")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompetitionId");
+
+                    b.ToTable("CodingProblems");
+                });
+
             modelBuilder.Entity("CodeClash.Data.Models.Competition", b =>
                 {
                     b.Property<int>("Id")
@@ -165,6 +257,35 @@ namespace CodeClash.Data.Migrations
                     b.HasIndex("ProjectSubmissionId");
 
                     b.ToTable("JudgeReviews");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.ProblemTestCase", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CodingProblemId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ExpectedOutput")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Input")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodingProblemId");
+
+                    b.ToTable("ProblemTestCases");
                 });
 
             modelBuilder.Entity("CodeClash.Data.Models.ProjectSubmission", b =>
@@ -418,6 +539,34 @@ namespace CodeClash.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("CodeClash.Data.Models.CodeSubmission", b =>
+                {
+                    b.HasOne("CodeClash.Data.Models.CodingProblem", "CodingProblem")
+                        .WithMany("Submissions")
+                        .HasForeignKey("CodingProblemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CodeClash.Data.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CodingProblem");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.CodingProblem", b =>
+                {
+                    b.HasOne("CodeClash.Data.Models.Competition", "Competition")
+                        .WithMany()
+                        .HasForeignKey("CompetitionId");
+
+                    b.Navigation("Competition");
+                });
+
             modelBuilder.Entity("CodeClash.Data.Models.JudgeReview", b =>
                 {
                     b.HasOne("CodeClash.Data.Models.ApplicationUser", "Judge")
@@ -435,6 +584,17 @@ namespace CodeClash.Data.Migrations
                     b.Navigation("Judge");
 
                     b.Navigation("ProjectSubmission");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.ProblemTestCase", b =>
+                {
+                    b.HasOne("CodeClash.Data.Models.CodingProblem", "CodingProblem")
+                        .WithMany("TestCases")
+                        .HasForeignKey("CodingProblemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CodingProblem");
                 });
 
             modelBuilder.Entity("CodeClash.Data.Models.ProjectSubmission", b =>
@@ -533,6 +693,13 @@ namespace CodeClash.Data.Migrations
                     b.Navigation("ManagedTeams");
 
                     b.Navigation("Reviews");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.CodingProblem", b =>
+                {
+                    b.Navigation("Submissions");
+
+                    b.Navigation("TestCases");
                 });
 
             modelBuilder.Entity("CodeClash.Data.Models.Competition", b =>

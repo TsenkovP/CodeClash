@@ -10,6 +10,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         : base(options)
     {
     }
+    public DbSet<CodingProblem> CodingProblems { get; set; } = null!;
+    public DbSet<ProblemTestCase> ProblemTestCases { get; set; } = null!;
+    public DbSet<CodeSubmission> CodeSubmissions { get; set; } = null!;
 
     public DbSet<Competition> Competitions { get; set; } = null!;
     public DbSet<Team> Teams { get; set; } = null!;
@@ -20,6 +23,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        
 
         // Връзка 1:1 между Team и ProjectSubmission
         builder.Entity<Team>()
@@ -46,5 +50,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .WithMany(u => u.ManagedTeams)
             .HasForeignKey(t => t.MentorUserId)
             .OnDelete(DeleteBehavior.SetNull);
+        
+        builder.Entity<CodeSubmission>()
+            .HasOne(s => s.User)
+            .WithMany()
+            .HasForeignKey(s => s.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

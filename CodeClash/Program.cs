@@ -30,6 +30,7 @@ builder.Services.AddScoped<ICompetitionService, CompetitionService>();
 builder.Services.AddScoped<ITeamService, TeamService>();
 builder.Services.AddScoped<ISubmissionService, SubmissionService>();
 builder.Services.AddScoped<ILeaderboardService, LeaderboardService>();
+builder.Services.AddScoped<IArenaService, ArenaService>();
 
 var app = builder.Build();
 
@@ -40,7 +41,7 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<ApplicationDbContext>();
-        context.Database.EnsureCreated();
+        await context.Database.MigrateAsync();
         await DbInitializer.SeedAsync(services);
     }
     catch (Exception ex)
