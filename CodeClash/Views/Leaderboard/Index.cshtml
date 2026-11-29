@@ -1,9 +1,34 @@
 @model IEnumerable<LeaderboardEntryViewModel>
 @{
     ViewData["Title"] = "Класиране";
+    int? selectedId = ViewBag.SelectedCompetitionId as int?;
 }
 
-<h2 class="mb-4">Официално класиране</h2>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <h2 class="mb-0">Официално класиране</h2>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <form method="get" asp-action="Index" class="d-flex align-items-center gap-2">
+            <select name="competitionId" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">-- Всички състезания --</option>
+                @if (ViewBag.Competitions != null)
+                {
+                    foreach (var comp in ViewBag.Competitions)
+                    {
+                        <option value="@comp.Id" selected="@(selectedId == comp.Id)">@comp.Title</option>
+                    }
+                }
+            </select>
+        </form>
+
+        <a asp-action="ExportExcel" asp-route-competitionId="@selectedId" class="btn btn-sm btn-success">
+            Excel (.xlsx)
+        </a>
+        <a asp-action="ExportPdf" asp-route-competitionId="@selectedId" class="btn btn-sm btn-danger">
+            PDF Протокол
+        </a>
+    </div>
+</div>
 
 <table class="table table-striped table-hover shadow-sm bg-white">
     <thead class="table-dark">

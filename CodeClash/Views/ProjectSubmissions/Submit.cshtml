@@ -15,8 +15,24 @@
     </div>
     <div class="mb-3">
         <label asp-for="GitHubUrl" class="form-label"></label>
-        <input asp-for="GitHubUrl" class="form-control" placeholder="https://github.com/..." />
+        <div class="input-group">
+            <input asp-for="GitHubUrl" id="gitHubUrlInput" class="form-control" placeholder="https://github.com/..." onblur="checkGitHubRepo(this.value)" />
+            <button type="button" class="btn btn-outline-secondary" onclick="checkGitHubRepo(document.getElementById('gitHubUrlInput').value)">Провери</button>
+        </div>
         <span asp-validation-for="GitHubUrl" class="text-danger"></span>
+
+        <div id="github-preview-card" class="card border-info bg-light p-3 mt-2 d-none">
+            <div class="d-flex justify-content-between align-items-center">
+                <strong id="gh-repo-name" class="text-primary"></strong>
+                <span id="gh-lang-badge" class="badge bg-dark"></span>
+            </div>
+            <p id="gh-description" class="small text-muted mb-1 mt-1"></p>
+            <div class="small text-secondary">
+                <span>Последен push: <strong id="gh-last-push"></strong></span> •
+                <span>Звезди: <strong id="gh-stars"></strong></span>
+            </div>
+        </div>
+        <div id="github-error-alert" class="alert alert-warning py-2 px-3 small mt-2 d-none"></div>
     </div>
     <div class="mb-3">
         <label asp-for="LiveDemoUrl" class="form-label"></label>
@@ -33,4 +49,40 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        async function checkGitHubRepo(url) {
+            const card = document.getElementById('github-preview-card');
+            const errBox = document.getElementById('github-error-alert');
+            if (!url || !url.trim()) {
+                card.classList.add('d-none');
+                errBox.classList.add('d-none');
+                return;
+            }
+
+            try {
+                const res = await fetch(`/ProjectSubmissions/VerifyGitHubRepo?url=${encodeURIComponent(url.trim())}`);
+                const data = await res.json();
+
+                if (data.isAccessible) {
+                    errBox.classList.add('d-none');
+                    card.classList.remove('d-none');
+                    document.getElementById('gh-repo-name').textContent = data.fullName;
+                    document.getElementById('gh-lang-badge').textContent = data.primaryLanguage;
+                    document.getElementById('gh-description').textContent = data.description || 'Няма описание в GitHub.';
+                    document.getElementById('gh-last-push').textContent = data.lastPushedAt
+                        ? new Date(data.lastPushedAt).toLocaleString('bg-BG')
+                        : 'Няма данни';
+                    document.getElementById('gh-stars').textContent = data.starsCount;
+                } else {
+                    card.classList.add('d-none');
+                    errBox.classList.remove('d-none');
+                    errBox.textContent = data.errorMessage;
+                }
+            } catch {
+                card.classList.add('d-none');
+                errBox.classList.remove('d-none');
+                errBox.textContent = 'Неуспешна връзка със сървъра за проверка на GitHub.';
+            }
+        }
+    </script>
 }

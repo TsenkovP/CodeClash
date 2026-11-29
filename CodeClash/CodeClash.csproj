@@ -31,5 +31,10 @@
     <ItemGroup>
       <Folder Include="Data\" />
     </ItemGroup>
-
+    
+    <ItemGroup>
+        <None Update="Fonts\**\*">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
     </Project>

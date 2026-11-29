@@ -19,6 +19,23 @@
             <a href="@Model.LiveDemoUrl" target="_blank" class="btn btn-outline-primary">Live Demo</a>
         }
     </div>
+
+    <div id="github-meta-box" class="mt-3 p-3 bg-light border rounded small d-none">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <span class="badge bg-success me-1">GitHub Верифициран</span>
+                <strong id="gh-det-name"></strong>
+                <span class="badge bg-secondary ms-1" id="gh-det-lang"></span>
+            </div>
+            <div class="text-muted">
+                Последен push: <strong id="gh-det-push"></strong> •
+                Звезди: <strong id="gh-det-stars"></strong> •
+                Forks: <strong id="gh-det-forks"></strong>
+            </div>
+        </div>
+        <div id="gh-det-desc" class="text-muted mt-1"></div>
+    </div>
+    <div id="github-meta-warn" class="alert alert-warning py-2 px-3 small mt-3 mb-0 d-none"></div>
 </div>
 
 @if (User.IsInRole(AdminRoleName) || User.IsInRole(JudgeRoleName))
@@ -55,4 +72,36 @@
             <small class="text-muted">@review.ReviewedOn.ToString("dd.MM.yyyy HH:mm")</small>
         </div>
     </div>
+}
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', async function () {
+            const repoUrl = '@Html.Raw(Model.GitHubUrl)';
+            if (!repoUrl) return;
+
+            try {
+                const res = await fetch(`/ProjectSubmissions/VerifyGitHubRepo?url=${encodeURIComponent(repoUrl)}`);
+                const data = await res.json();
+
+                if (data.isAccessible) {
+                    document.getElementById('github-meta-box').classList.remove('d-none');
+                    document.getElementById('gh-det-name').textContent = data.fullName;
+                    document.getElementById('gh-det-lang').textContent = data.primaryLanguage;
+                    document.getElementById('gh-det-push').textContent = data.lastPushedAt
+                        ? new Date(data.lastPushedAt).toLocaleString('bg-BG')
+                        : 'Няма данни';
+                    document.getElementById('gh-det-stars').textContent = data.starsCount;
+                    document.getElementById('gh-det-forks').textContent = data.forksCount;
+                    document.getElementById('gh-det-desc').textContent = data.description || '';
+                } else {
+                    const warn = document.getElementById('github-meta-warn');
+                    warn.classList.remove('d-none');
+                    warn.textContent = 'Внимание (GitHub API): ' + data.errorMessage;
+                }
+            } catch {
+                // Игнорираме при липса на интернет връзка
+            }
+        });
+    </script>
 }

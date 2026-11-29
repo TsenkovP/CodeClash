@@ -11,13 +11,16 @@ public class ProjectSubmissionsController : Controller
 {
     private readonly ISubmissionService submissionService;
     private readonly ITeamService teamService;
+    private readonly IGitHubService gitHubService;
 
     public ProjectSubmissionsController(
         ISubmissionService submissionService,
-        ITeamService teamService)
+        ITeamService teamService,
+        IGitHubService gitHubService)
     {
         this.submissionService = submissionService;
         this.teamService = teamService;
+        this.gitHubService = gitHubService;
     }
 
     [HttpGet]
@@ -30,6 +33,18 @@ public class ProjectSubmissionsController : Controller
         }
 
         return View(submission);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> VerifyGitHubRepo(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return BadRequest(new { isAccessible = false, errorMessage = "Въведете GitHub URL." });
+        }
+
+        var info = await this.gitHubService.GetRepositoryInfoAsync(url);
+        return Json(info);
     }
 
     [HttpGet]
