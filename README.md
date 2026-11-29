@@ -1,5 +1,9 @@
 # CodeClash 🚀
 
+[![CodeClash CI (.NET 9)](https://github.com/TsenkovP/CodeClash/actions/workflows/dotnet.yml/badge.svg)](https://github.com/TsenkovP/CodeClash/actions/workflows/dotnet.yml)
+![.NET 9](https://img.shields.io/badge/.NET-9.0-512BD4?style=flat-square&logo=dotnet)
+![NUnit Tests](https://img.shields.io/badge/NUnit%20Tests-11%20Passed-16A34A?style=flat-square)
+
 **CodeClash** е уеб платформа за организиране и управление на състезания по програмиране, хакатони и ИТ олимпиади. Приложението управлява цялостния състезателен процес: обявяване на събития, регистрация на ученически отбори, предаване на разработки с връзки към GitHub, оценяване от жури и класиране в реално време.
 
 ---
