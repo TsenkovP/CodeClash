@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+  checks: write
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -25,5 +29,17 @@ jobs:
     - name: Build solution
       run: dotnet build --no-restore --configuration Release
 
-    - name: Run NUnit tests
-      run: dotnet test --no-build --configuration Release --verbosity normal
+    - name: Run NUnit tests with coverage
+      run: >
+        dotnet test --no-build --configuration Release
+        --verbosity normal
+        --collect:"XPlat Code Coverage"
+        --logger "trx;LogFileName=test-results.trx"
+
+    - name: Publish Test Report
+      uses: dorny/test-reporter@v1
+      if: always()
+      with:
+        name: NUnit Test Results
+        path: '**/TestResults/*.trx'
+        reporter: dotnet-trx
