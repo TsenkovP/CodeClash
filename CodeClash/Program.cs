@@ -13,8 +13,20 @@ builder.Services.AddScoped<ILeaderboardExportService, LeaderboardExportService>(
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
+var useSqlite = builder.Environment.IsDevelopment() &&
+                !string.Equals(builder.Configuration["DatabaseProvider"], "SqlServer", StringComparison.OrdinalIgnoreCase);
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+{
+    if (useSqlite)
+    {
+        options.UseSqlite("Data Source=CodeClash.db");
+    }
+    else
+    {
+        options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+    }
+});
 
 builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     {
@@ -43,7 +55,14 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<ApplicationDbContext>();
-        await context.Database.MigrateAsync();
+        if (context.Database.IsSqlite())
+        {
+            await context.Database.EnsureCreatedAsync();
+        }
+        else
+        {
+            await context.Database.MigrateAsync();
+        }
         await DbInitializer.SeedAsync(services);
     }
     catch (Exception ex)
