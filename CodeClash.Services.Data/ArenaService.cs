@@ -1,10 +1,13 @@
 using System.Diagnostics;
 using System.Text;
+using CodeClash.Common.Enums;
 using CodeClash.Data;
 using CodeClash.Data.Models;
-using CodeClash.Common.Enums;
 using CodeClash.Services.Data.Interfaces;
+using CodeClash.Services.Data.Security;
 using CodeClash.Web.ViewModels.Arena;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +15,39 @@ namespace CodeClash.Services.Data;
 
 public class ArenaService : IArenaService
 {
+    private const int MaxOutputCharacters = 65_536;
+    private const int MaxSqlRows = 5_000;
+
+    private static readonly Lazy<IReadOnlyList<MetadataReference>> DefaultReferences = new(() =>
+    {
+        var trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES"))?
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            ?? Array.Empty<string>();
+
+        var allowedPrefixes = new[]
+        {
+            "System.Private.CoreLib",
+            "System.Runtime",
+            "System.Console",
+            "System.Linq",
+            "System.Collections",
+            "System.Text.RegularExpressions",
+            "System.Numerics",
+            "netstandard"
+        };
+
+        return trustedAssemblies
+            .Where(path =>
+            {
+                string fileName = Path.GetFileNameWithoutExtension(path);
+                return allowedPrefixes.Any(prefix =>
+                    fileName.Equals(prefix, StringComparison.OrdinalIgnoreCase) ||
+                    fileName.StartsWith(prefix + ".", StringComparison.OrdinalIgnoreCase));
+            })
+            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
+            .ToList();
+    });
+
     private readonly ApplicationDbContext dbContext;
 
     public ArenaService(ApplicationDbContext dbContext)
@@ -188,6 +224,14 @@ public class ArenaService : IArenaService
         string userSql,
         CodeSubmission submission)
     {
+        var (isSafe, securityError) = CodeSecurityValidator.ValidateSql(userSql);
+        if (!isSafe)
+        {
+            submission.Status = SubmissionStatus.CompileError;
+            submission.FeedbackMessage = $"Нарушение на правилата за сигурност: {securityError}";
+            return;
+        }
+
         var sw = Stopwatch.StartNew();
         int passed = 0;
 
@@ -202,6 +246,7 @@ public class ArenaService : IArenaService
                 {
                     await using var setupCmd = connection.CreateCommand();
                     setupCmd.CommandText = problem.SetupSqlScript;
+                    setupCmd.CommandTimeout = 3;
                     await setupCmd.ExecuteNonQueryAsync();
                 }
 
@@ -209,16 +254,24 @@ public class ArenaService : IArenaService
                 {
                     await using var testSetupCmd = connection.CreateCommand();
                     testSetupCmd.CommandText = test.Input;
+                    testSetupCmd.CommandTimeout = 3;
                     await testSetupCmd.ExecuteNonQueryAsync();
                 }
 
                 await using var userCmd = connection.CreateCommand();
                 userCmd.CommandText = userSql;
+                userCmd.CommandTimeout = 3;
 
                 var sb = new StringBuilder();
+                int rowCount = 0;
                 await using var reader = await userCmd.ExecuteReaderAsync();
                 while (await reader.ReadAsync())
                 {
+                    if (++rowCount > MaxSqlRows)
+                    {
+                        throw new InvalidOperationException($"Заявката върна повече от максимално допустимите {MaxSqlRows} реда.");
+                    }
+
                     var rowValues = new string[reader.FieldCount];
                     for (int i = 0; i < reader.FieldCount; i++)
                     {
@@ -268,61 +321,82 @@ public class ArenaService : IArenaService
         string sourceCode,
         CodeSubmission submission)
     {
+        var (isSafe, securityError) = CodeSecurityValidator.ValidateCSharp(sourceCode);
+        if (!isSafe)
+        {
+            submission.Status = SubmissionStatus.CompileError;
+            submission.FeedbackMessage = $"Нарушение на правилата за сигурност: {securityError}";
+            return;
+        }
+
         string tempDir = Path.Combine(Path.GetTempPath(), "codeclash_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
         var sw = Stopwatch.StartNew();
 
         try
         {
-            string csprojContent = """
-                <Project Sdk="Microsoft.NET.Sdk">
-                  <PropertyGroup>
-                    <OutputType>Exe</OutputType>
-                    <TargetFramework>net9.0</TargetFramework>
-                    <ImplicitUsings>enable</ImplicitUsings>
-                    <Nullable>enable</Nullable>
-                  </PropertyGroup>
-                </Project>
+            string dllPath = Path.Combine(tempDir, "Runner.dll");
+            string runtimeConfigPath = Path.Combine(tempDir, "Runner.runtimeconfig.json");
+
+            string globalUsings = """
+                global using System;
+                global using System.Collections.Generic;
+                global using System.Linq;
+                global using System.Text;
+                global using System.Text.RegularExpressions;
+                global using System.Threading.Tasks;
                 """;
 
-            await File.WriteAllTextAsync(Path.Combine(tempDir, "Runner.csproj"), csprojContent);
-            await File.WriteAllTextAsync(Path.Combine(tempDir, "Program.cs"), sourceCode);
-
-            var buildProcess = new Process
+            var syntaxTrees = new[]
             {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "dotnet",
-                    Arguments = "build -c Release --nologo -v q",
-                    WorkingDirectory = tempDir,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
+                CSharpSyntaxTree.ParseText(globalUsings, path: "GlobalUsings.g.cs"),
+                CSharpSyntaxTree.ParseText(sourceCode, path: "Program.cs")
             };
 
-            buildProcess.Start();
-            string buildOut = await buildProcess.StandardOutput.ReadToEndAsync();
-            string buildErr = await buildProcess.StandardError.ReadToEndAsync();
-            await buildProcess.WaitForExitAsync();
+            var compilation = CSharpCompilation.Create(
+                assemblyName: "Runner",
+                syntaxTrees: syntaxTrees,
+                references: DefaultReferences.Value,
+                options: new CSharpCompilationOptions(
+                    OutputKind.ConsoleApplication,
+                    optimizationLevel: OptimizationLevel.Release,
+                    allowUnsafe: false));
 
-            if (buildProcess.ExitCode != 0)
+            var emitResult = compilation.Emit(dllPath);
+            if (!emitResult.Success)
             {
                 sw.Stop();
+                var errors = emitResult.Diagnostics
+                    .Where(d => d.Severity == DiagnosticSeverity.Error)
+                    .Take(10)
+                    .Select(d => d.ToString());
+
                 submission.ExecutionTimeMs = sw.ElapsedMilliseconds;
                 submission.Status = SubmissionStatus.CompileError;
-                submission.FeedbackMessage = $"Грешка при компилация:\n{buildOut}\n{buildErr}".Trim();
+                submission.FeedbackMessage = $"Грешка при компилация:\n{string.Join("\n", errors)}";
                 return;
             }
 
-            string dllPath = Path.Combine(tempDir, "bin", "Release", "net9.0", "Runner.dll");
+            string runtimeConfigJson = """
+                {
+                  "runtimeOptions": {
+                    "tfm": "net9.0",
+                    "framework": {
+                      "name": "Microsoft.NETCore.App",
+                      "version": "9.0.0"
+                    }
+                  }
+                }
+                """;
+            await File.WriteAllTextAsync(runtimeConfigPath, runtimeConfigJson);
+
+            int timeLimit = problem.TimeLimitMs > 0 ? problem.TimeLimitMs : 2000;
             int passed = 0;
 
             foreach (var test in tests)
             {
-                using var cts = new CancellationTokenSource(problem.TimeLimitMs);
-                var runProcess = new Process
+                using var cts = new CancellationTokenSource(timeLimit);
+                using var runProcess = new Process
                 {
                     StartInfo = new ProcessStartInfo
                     {
@@ -338,37 +412,53 @@ public class ArenaService : IArenaService
                 };
 
                 runProcess.Start();
-                await runProcess.StandardInput.WriteAsync(test.Input);
-                runProcess.StandardInput.Close();
+
+                var stdoutTask = ReadBoundedAsync(runProcess.StandardOutput, MaxOutputCharacters, cts.Token);
+                var stderrTask = ReadBoundedAsync(runProcess.StandardError, 16_384, cts.Token);
 
                 try
                 {
+                    await runProcess.StandardInput.WriteAsync(test.Input.AsMemory(), cts.Token);
+                    runProcess.StandardInput.Close();
                     await runProcess.WaitForExitAsync(cts.Token);
                 }
                 catch (OperationCanceledException)
                 {
-                    runProcess.Kill(entireProcessTree: true);
+                    try { runProcess.Kill(entireProcessTree: true); } catch { }
                     sw.Stop();
                     submission.ExecutionTimeMs = sw.ElapsedMilliseconds;
                     submission.PassedTests = passed;
                     submission.Status = SubmissionStatus.TimeLimitExceeded;
-                    submission.EarnedPoints = (int)Math.Round((double)passed / tests.Count * problem.MaxPoints);
-                    submission.FeedbackMessage = $"Превишено време за изпълнение ({problem.TimeLimitMs} ms) на тест #{passed + 1}.";
+                    submission.EarnedPoints = tests.Count > 0 ? (int)Math.Round((double)passed / tests.Count * problem.MaxPoints) : 0;
+                    submission.FeedbackMessage = $"Превишено време за изпълнение ({timeLimit} ms) на тест #{passed + 1}.";
+                    return;
+                }
+
+                var (stdout, stdoutOverflow) = await stdoutTask;
+                var (stderr, _) = await stderrTask;
+
+                if (stdoutOverflow)
+                {
+                    sw.Stop();
+                    submission.ExecutionTimeMs = sw.ElapsedMilliseconds;
+                    submission.PassedTests = passed;
+                    submission.Status = SubmissionStatus.RuntimeError;
+                    submission.EarnedPoints = tests.Count > 0 ? (int)Math.Round((double)passed / tests.Count * problem.MaxPoints) : 0;
+                    submission.FeedbackMessage = $"Превишен максимален размер на изхода ({MaxOutputCharacters} символа) на тест #{passed + 1}.";
                     return;
                 }
 
                 if (runProcess.ExitCode != 0)
                 {
-                    string err = await runProcess.StandardError.ReadToEndAsync();
                     sw.Stop();
                     submission.ExecutionTimeMs = sw.ElapsedMilliseconds;
                     submission.PassedTests = passed;
                     submission.Status = SubmissionStatus.RuntimeError;
-                    submission.FeedbackMessage = $"Грешка по време на изпълнение (Runtime Error):\n{err}";
+                    submission.FeedbackMessage = $"Грешка по време на изпълнение (Runtime Error):\n{stderr}";
                     return;
                 }
 
-                string actual = NormalizeOutput(await runProcess.StandardOutput.ReadToEndAsync());
+                string actual = NormalizeOutput(stdout);
                 string expected = NormalizeOutput(test.ExpectedOutput);
 
                 if (actual == expected)
@@ -398,9 +488,49 @@ public class ArenaService : IArenaService
         {
             if (Directory.Exists(tempDir))
             {
-                Directory.Delete(tempDir, recursive: true);
+                try { Directory.Delete(tempDir, recursive: true); } catch { }
             }
         }
+    }
+
+    private static async Task<(string Content, bool Overflow)> ReadBoundedAsync(
+        StreamReader reader,
+        int maxChars,
+        CancellationToken ct)
+    {
+        var sb = new StringBuilder();
+        char[] buffer = new char[4096];
+        bool overflow = false;
+
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                int read = await reader.ReadAsync(buffer.AsMemory(0, buffer.Length), ct);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                if (sb.Length + read > maxChars)
+                {
+                    int remaining = maxChars - sb.Length;
+                    if (remaining > 0)
+                    {
+                        sb.Append(buffer, 0, remaining);
+                    }
+                    overflow = true;
+                    break;
+                }
+
+                sb.Append(buffer, 0, read);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        return (sb.ToString(), overflow);
     }
 
     private static string NormalizeOutput(string text)
