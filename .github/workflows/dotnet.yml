@@ -46,7 +46,7 @@ jobs:
 
     - name: Publish application artifact
       if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-      run: dotnet publish CodeClash/CodeClash.csproj -c Release -o ./publish --no-build
+      run: dotnet publish CodeClash/CodeClash.csproj -c Release -r linux-x64 --self-contained false -o ./publish
 
     - name: Upload artifact for deployment
       if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -73,3 +73,4 @@ jobs:
         app-name: ${{ vars.AZURE_WEBAPP_NAME }}
         publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
         package: ./publish
+        clean: true
