@@ -1,0 +1,72 @@
+@model CodeClash.Services.Data.Interfaces.CertificateVerificationResult?
+@{
+    ViewData["Title"] = "Проверка на грамота";
+    string? searchedCode = ViewBag.SearchedCode as string;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white">
+                <h4 class="mb-0">Проверка на валидност на грамота</h4>
+            </div>
+            <div class="card-body p-4">
+                <p class="text-muted">
+                    Въведете уникалния идентификационен код от горния десен ъгъл на PDF грамотата (например <code>CC-01-0001</code> или <code>CC-01-0001-M1</code>).
+                </p>
+
+                <form method="get" asp-action="Verify" class="input-group mb-4">
+                    <input type="text"
+                           name="code"
+                           value="@searchedCode"
+                           class="form-control form-control-lg"
+                           placeholder="CC-01-0001"
+                           required />
+                    <button type="submit" class="btn btn-primary px-4">Провери</button>
+                </form>
+
+                @if (!string.IsNullOrWhiteSpace(searchedCode))
+                {
+                    if (Model != null && Model.IsValid)
+                    {
+                        <div class="alert alert-success border-success">
+                            <h5 class="alert-heading mb-2">Валиден официален документ (@Model.Code)</h5>
+                            <hr />
+                            <dl class="row mb-0">
+                                <dt class="col-sm-4">Вид документ:</dt>
+                                <dd class="col-sm-8">@Model.CertificateType</dd>
+
+                                <dt class="col-sm-4">Носител:</dt>
+                                <dd class="col-sm-8 fw-bold">@Model.RecipientName</dd>
+
+                                <dt class="col-sm-4">Отбор:</dt>
+                                <dd class="col-sm-8">@Model.TeamName</dd>
+
+                                <dt class="col-sm-4">Състезание:</dt>
+                                <dd class="col-sm-8">@Model.CompetitionTitle</dd>
+
+                                <dt class="col-sm-4">Проект:</dt>
+                                <dd class="col-sm-8">@Model.ProjectTitle</dd>
+
+                                @if (Model.Rank.HasValue && Model.Score.HasValue)
+                                {
+                                    <dt class="col-sm-4">Класиране:</dt>
+                                    <dd class="col-sm-8">#@Model.Rank.Value (@Model.Score.Value.ToString("F2") точки)</dd>
+                                }
+
+                                <dt class="col-sm-4">Научен ръководител:</dt>
+                                <dd class="col-sm-8">@Model.MentorName</dd>
+                            </dl>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-danger">
+                            <strong>Невалиден или несъществуващ код:</strong> Не е открита грамота с код <code>@searchedCode</code> в регистъра на CodeClash.
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>

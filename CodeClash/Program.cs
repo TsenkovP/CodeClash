@@ -14,18 +14,25 @@ builder.Services.AddScoped<ICertificateService, CertificateService>();
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
-var useSqlite = builder.Environment.IsDevelopment() &&
-                !string.Equals(builder.Configuration["DatabaseProvider"], "SqlServer", StringComparison.OrdinalIgnoreCase);
+var sqlServerConn = builder.Configuration.GetConnectionString("DefaultConnection");
+var hasRealSqlServer = !string.IsNullOrWhiteSpace(sqlServerConn) &&
+                       !sqlServerConn.Contains("Server=(localdb)", StringComparison.OrdinalIgnoreCase) &&
+                       !sqlServerConn.Contains("Server=localhost", StringComparison.OrdinalIgnoreCase);
+
+var useSqlite = (builder.Environment.IsDevelopment() &&
+                 !string.Equals(builder.Configuration["DatabaseProvider"], "SqlServer", StringComparison.OrdinalIgnoreCase))
+                || (!builder.Environment.IsDevelopment() && !hasRealSqlServer);
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
     if (useSqlite)
     {
-        options.UseSqlite("Data Source=CodeClash.db");
+        var sqlitePath = Directory.Exists("/home") ? "/home/CodeClash.db" : "CodeClash.db";
+        options.UseSqlite($"Data Source={sqlitePath}");
     }
     else
     {
-        options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+        options.UseSqlServer(sqlServerConn);
     }
 });
 
