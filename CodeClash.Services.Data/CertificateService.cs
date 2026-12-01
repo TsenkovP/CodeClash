@@ -100,6 +100,79 @@ public class CertificateService : ICertificateService
         return (pdfBytes, fileName);
     }
 
+
+    public async Task<CertificateVerificationResult?> VerifyCertificateAsync(string code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return null;
+        }
+
+        string normalized = code.Trim().ToUpperInvariant();
+        var parts = normalized.Split("-", StringSplitOptions.RemoveEmptyEntries);
+
+        // Очакван формат: CC-{CompetitionId}-{TeamId} или CC-{CompetitionId}-{TeamId}-M{MemberId}
+        if (parts.Length < 3 || parts[0] != "CC"
+            || !int.TryParse(parts[1], out int competitionId)
+            || !int.TryParse(parts[2], out int teamId))
+        {
+            return null;
+        }
+
+        int? memberId = null;
+        if (parts.Length == 4 && parts[3].StartsWith("M") && int.TryParse(parts[3][1..], out int parsedMemberId))
+        {
+            memberId = parsedMemberId;
+        }
+        else if (parts.Length > 3)
+        {
+            return null;
+        }
+
+        var team = await this.dbContext.Teams
+            .AsNoTracking()
+            .Include(t => t.Competition)
+            .Include(t => t.ProjectSubmission)
+            .Include(t => t.Members)
+            .FirstOrDefaultAsync(t => t.Id == teamId && t.CompetitionId == competitionId);
+
+        if (team == null)
+        {
+            return null;
+        }
+
+        var leaderboard = (await this.leaderboardService.GetLeaderboardAsync(team.CompetitionId)).ToList();
+        var entry = leaderboard.FirstOrDefault(e => e.TeamId == teamId);
+
+        string recipientName = $"Отбор „{team.Name}“";
+        string certificateType = "Отборна грамота";
+
+        if (memberId.HasValue)
+        {
+            var member = team.Members.FirstOrDefault(m => m.Id == memberId.Value);
+            if (member == null)
+            {
+                return null;
+            }
+            recipientName = member.FullName;
+            certificateType = "Индивидуална грамота";
+        }
+
+        return new CertificateVerificationResult
+        {
+            IsValid = true,
+            Code = normalized,
+            RecipientName = recipientName,
+            CertificateType = certificateType,
+            TeamName = team.Name,
+            CompetitionTitle = team.Competition.Title,
+            ProjectTitle = team.ProjectSubmission?.ProjectTitle ?? "Състезателен проект",
+            Rank = entry?.Rank,
+            Score = entry?.Score ?? team.ProjectSubmission?.Score,
+            MentorName = team.MentorName
+        };
+    }
+
     private static void RenderCertificatePage(
         IDocumentContainer container,
         string recipientTitle,

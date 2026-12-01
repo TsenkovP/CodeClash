@@ -73,6 +73,21 @@ public class LeaderboardController : Controller
         return File(result.Value.Content, "application/pdf", result.Value.FileName);
     }
 
+
+    [HttpGet]
+    public async Task<IActionResult> Verify(string? code)
+    {
+        ViewBag.SearchedCode = code;
+
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return View(null);
+        }
+
+        var result = await this.certificateService.VerifyCertificateAsync(code);
+        return View(result);
+    }
+
     private async Task<string> ResolveCompetitionTitleAsync(int? competitionId)
     {
         if (!competitionId.HasValue)

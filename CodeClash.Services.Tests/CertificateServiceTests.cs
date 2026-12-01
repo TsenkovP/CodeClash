@@ -93,4 +93,58 @@ public class CertificateServiceTests
         var result = await this.certificateService.GenerateTeamCertificatesPdfAsync(99999);
         Assert.That(result, Is.Null);
     }
+
+    [Test]
+    public async Task VerifyCertificateAsync_ValidTeamAndMemberCodes_ReturnsExpectedDetails()
+    {
+        var competition = new Competition
+        {
+            Title = "НОИТ 2026",
+            EventDate = DateTime.UtcNow
+        };
+        await this.dbContext.Competitions.AddAsync(competition);
+        await this.dbContext.SaveChangesAsync();
+
+        var member = new TeamMember { FullName = "Петър Костов", Grade = 11 };
+        var team = new Team
+        {
+            Name = "BurgasDevs",
+            MentorName = "Панайот Ценков",
+            ContactEmail = "mentor@pmgbs.com",
+            CompetitionId = competition.Id,
+            Members = new List<TeamMember> { member }
+        };
+        await this.dbContext.Teams.AddAsync(team);
+        await this.dbContext.SaveChangesAsync();
+
+        await this.dbContext.ProjectSubmissions.AddAsync(new ProjectSubmission
+        {
+            TeamId = team.Id,
+            ProjectTitle = "CodeClash",
+            GitHubUrl = "https://github.com/TsenkovP/CodeClash",
+            Score = 96.0
+        });
+        await this.dbContext.SaveChangesAsync();
+
+        string teamCode = $"CC-{competition.Id:D2}-{team.Id:D4}";
+        var teamResult = await this.certificateService.VerifyCertificateAsync(teamCode);
+
+        Assert.That(teamResult, Is.Not.Null);
+        Assert.That(teamResult!.IsValid, Is.True);
+        Assert.That(teamResult.RecipientName, Does.Contain("BurgasDevs"));
+        Assert.That(teamResult.Rank, Is.EqualTo(1));
+
+        string memberCode = $"{teamCode}-M{member.Id}";
+        var memberResult = await this.certificateService.VerifyCertificateAsync(memberCode);
+
+        Assert.That(memberResult, Is.Not.Null);
+        Assert.That(memberResult!.RecipientName, Is.EqualTo("Петър Костов"));
+    }
+
+    [Test]
+    public async Task VerifyCertificateAsync_InvalidCode_ReturnsNull()
+    {
+        var result = await this.certificateService.VerifyCertificateAsync("INVALID-123");
+        Assert.That(result, Is.Null);
+    }
 }
