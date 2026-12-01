@@ -27,7 +27,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
     if (useSqlite)
     {
-        var sqlitePath = Directory.Exists("/home") ? "/home/CodeClash.db" : "CodeClash.db";
+        var sqlitePath = Directory.Exists("/tmp") && !OperatingSystem.IsMacOS() ? "/tmp/CodeClash.db" : "CodeClash.db";
         options.UseSqlite($"Data Source={sqlitePath}");
     }
     else
