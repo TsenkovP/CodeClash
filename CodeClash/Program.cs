@@ -47,6 +47,15 @@ builder.Services.AddScoped<ISubmissionService, SubmissionService>();
 builder.Services.AddScoped<ILeaderboardService, LeaderboardService>();
 builder.Services.AddScoped<IArenaService, ArenaService>();
 
+// Регистрация на шрифт с поддръжка на кирилица за QuestPDF (Linux / Azure)
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+var arialFontPath = Path.Combine(AppContext.BaseDirectory, "Fonts", "Arial.ttf");
+if (File.Exists(arialFontPath))
+{
+    using var fontStream = File.OpenRead(arialFontPath);
+    QuestPDF.Drawing.FontManager.RegisterFontFromStream(fontStream);
+}
+
 var app = builder.Build();
 
 // Инициализиране и попълване на базата данни с роли, потребители и примерни данни
