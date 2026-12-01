@@ -381,6 +381,7 @@ public class ArenaService : IArenaService
                 {
                   "runtimeOptions": {
                     "tfm": "net9.0",
+    "rollForward": "Major",
                     "framework": {
                       "name": "Microsoft.NETCore.App",
                       "version": "9.0.0"
