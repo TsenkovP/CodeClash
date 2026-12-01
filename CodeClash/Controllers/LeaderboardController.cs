@@ -8,15 +8,18 @@ public class LeaderboardController : Controller
     private readonly ILeaderboardService leaderboardService;
     private readonly ICompetitionService competitionService;
     private readonly ILeaderboardExportService exportService;
+    private readonly ICertificateService certificateService;
 
     public LeaderboardController(
         ILeaderboardService leaderboardService,
         ICompetitionService competitionService,
-        ILeaderboardExportService exportService)
+        ILeaderboardExportService exportService,
+        ICertificateService certificateService)
     {
         this.leaderboardService = leaderboardService;
         this.competitionService = competitionService;
         this.exportService = exportService;
+        this.certificateService = certificateService;
     }
 
     [HttpGet]
@@ -55,6 +58,19 @@ public class LeaderboardController : Controller
         string fileName = $"CodeClash_Protokol_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
 
         return File(content, "application/pdf", fileName);
+    }
+
+
+    [HttpGet]
+    public async Task<IActionResult> Certificate(int teamId)
+    {
+        var result = await this.certificateService.GenerateTeamCertificatesPdfAsync(teamId);
+        if (result == null)
+        {
+            return NotFound();
+        }
+
+        return File(result.Value.Content, "application/pdf", result.Value.FileName);
     }
 
     private async Task<string> ResolveCompetitionTitleAsync(int? competitionId)

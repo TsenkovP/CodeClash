@@ -39,6 +39,7 @@
         <th>Състезание</th>
         <th>Рецензии</th>
         <th>Краен резултат</th>
+        <th class="text-end">Документи</th>
     </tr>
     </thead>
     <tbody>
@@ -51,6 +52,7 @@
             <td>@entry.CompetitionTitle</td>
             <td>@entry.ReviewsCount</td>
             <td><span class="badge bg-primary fs-6">@entry.Score.ToString("F2") т.</span></td>
+            <td class="text-end"><a asp-action="Certificate" asp-route-teamId="@entry.TeamId" class="btn btn-sm btn-outline-primary">Грамота (PDF)</a></td>
         </tr>
     }
     </tbody>

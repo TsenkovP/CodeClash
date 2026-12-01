@@ -10,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddHttpClient<IGitHubService, GitHubService>();
 builder.Services.AddScoped<ILeaderboardExportService, LeaderboardExportService>();
+builder.Services.AddScoped<ICertificateService, CertificateService>();
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
