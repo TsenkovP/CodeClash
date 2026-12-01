@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using CodeClash.Services.Data.Interfaces;
 using CodeClash.Web.ViewModels.Arena;
+using CodeClash.Data.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using static CodeClash.Common.GeneralApplicationConstants;
@@ -12,11 +14,15 @@ public class ArenaController : Controller
 {
     private readonly IArenaService arenaService;
     private readonly ICompetitionService competitionService;
+    private readonly UserManager<ApplicationUser> userManager;
+    private readonly SignInManager<ApplicationUser> signInManager;
 
-    public ArenaController(IArenaService arenaService, ICompetitionService competitionService)
+    public ArenaController(IArenaService arenaService, ICompetitionService competitionService, UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
     {
         this.arenaService = arenaService;
         this.competitionService = competitionService;
+        this.userManager = userManager;
+        this.signInManager = signInManager;
     }
 
     [HttpGet]
@@ -49,6 +55,13 @@ public class ArenaController : Controller
         if (string.IsNullOrEmpty(userId))
         {
             return Unauthorized();
+        }
+
+        if (await this.userManager.FindByIdAsync(userId) == null)
+        {
+            await this.signInManager.SignOutAsync();
+            TempData["ErrorMessage"] = "Сесията Ви е изтекла след обновяване на сървъра. Моля, влезте отново.";
+            return RedirectToPage("/Account/Login", new { area = "Identity" });
         }
 
         if (string.IsNullOrWhiteSpace(sourceCode))
