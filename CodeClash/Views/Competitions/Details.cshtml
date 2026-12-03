@@ -23,6 +23,11 @@
             }
             <a asp-controller="Team" asp-action="Index" asp-route-competitionId="@Model.Id" class="btn btn-outline-primary">Виж отборите</a>
             <a asp-controller="Leaderboard" asp-action="Index" asp-route-competitionId="@Model.Id" class="btn btn-outline-dark">Класиране</a>
+            @if (User.IsInRole(AdminRoleName))
+            {
+                <a asp-controller="Arena" asp-action="Create" asp-route-competitionId="@Model.Id" class="btn btn-primary">+ Добави задача в Арената</a>
+                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Редактирай</a>
+            }
         </div>
     </div>
 </div>

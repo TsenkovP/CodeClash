@@ -86,11 +86,11 @@ public class ArenaController : Controller
 
     [HttpGet]
     [Authorize(Roles = AdminRoleName)]
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Create(int? competitionId = null)
     {
         var comps = await this.competitionService.AllAsync(itemsPerPage: 100);
-        ViewBag.Competitions = new SelectList(comps.Competitions, "Id", "Title");
-        return View(new CodingProblemFormModel());
+        ViewBag.Competitions = new SelectList(comps.Competitions, "Id", "Title", competitionId);
+        return View(new CodingProblemFormModel { CompetitionId = competitionId });
     }
 
     [HttpPost]
