@@ -2,64 +2,61 @@
 
 [![CodeClash CI (.NET 9)](https://github.com/TsenkovP/CodeClash/actions/workflows/dotnet.yml/badge.svg)](https://github.com/TsenkovP/CodeClash/actions/workflows/dotnet.yml)
 ![.NET 9](https://img.shields.io/badge/.NET-9.0-512BD4?style=flat-square&logo=dotnet)
-![NUnit Tests](https://img.shields.io/badge/NUnit%20Tests-11%20Passed-16A34A?style=flat-square)
+![SignalR](https://img.shields.io/badge/SignalR-Live%20Leaderboard-16A34A?style=flat-square)
+![NUnit Tests](https://img.shields.io/badge/NUnit%20Tests-Passed-16A34A?style=flat-square)
 
-**CodeClash** е уеб платформа за организиране и управление на състезания по програмиране, хакатони и ИТ олимпиади. Приложението управлява цялостния състезателен процес: обявяване на събития, регистрация на ученически отбори, предаване на разработки с връзки към GitHub, оценяване от жури и класиране в реално време.
+**CodeClash** е уеб платформа за организиране и провеждане на състезания по програмиране, хакатони и ИТ олимпиади. Приложението управлява цялостния състезателен процес: обявяване на събития с таймер, регистрация на ученически отбори, решаване на задачи по C# и SQL в реално време, автоматично оценяване, предаване на GitHub проекти, преглед на код от жури, класиране на живо чрез SignalR и генериране на PDF грамоти и протоколи.
 
 ---
 
 ## 🛠️ Технологичен стек
 
-* **Платформа:** .NET 9 (ASP.NET Core MVC)
-* **ORM:** Entity Framework Core
-* **База данни:** Microsoft SQL Server
-* **Потребителски интерфейс:** Bootstrap 5, Razor Views, Custom CSS Micro-Cards
-* **Среда за разработка:** JetBrains Rider / Visual Studio на macOS & Windows
-* **Контрол на версиите:** Git & GitHub
+- **Платформа:** .NET 9 (ASP.NET Core MVC & Razor Pages)
+- **ORM и База данни:** Entity Framework Core (SQLite / Microsoft SQL Server)
+- **Комуникация в реално време:** ASP.NET Core SignalR
+- **Изпълнение и проверка на код:** Roslyn (`Microsoft.CodeAnalysis.CSharp`) за C# и `Microsoft.Data.Sqlite` (in-memory) за SQL заявки
+- **Документи и импорт:** QuestPDF (PDF протоколи и грамоти), ClosedXML (Excel `.xlsx`), UglyToad.PdfPig & DocumentFormat.OpenXml (импорт на задачи от `.pdf` и `.docx`)
+- **Потребителски интерфейс:** Bootstrap 5, Highlight.js, Custom CSS Micro-Cards
+- **CI/CD и Деплой:** GitHub Actions, Azure Web App & Docker
 
 ---
 
 ## 📌 Основни модули и функционалности
 
-### 1. Състезания (`Competitions`)
+### 1. Състезателна Арена (`Arena` — C# & SQL)
 
-* Пълен CRUD цикъл: създаване, преглед, редакция и изтриване на събития.
-* Контрол на периода за записване чрез флаг `IsOpenForRegistration`.
-* Задаване на регламент, дата на провеждане и лимит на състезателите в отбор (`MaxTeamMembers`).
-* Модерен картов интерфейс с отделни рамки за параметрите и брой записани отбори.
+- **Вграден компилатор и пясъчник (Sandbox):** Изпълнение на C# (.NET 9) и SQL заявки с изолирани примерни и скрити тестови случаи, ограничение по време и защита срещу опасни операции (`CodeSecurityValidator`).
+- **Таймер и заключване на кръга:** Обратно броене в реално време и автоматично блокиране на предаването на решения след изтичане на крайния час (`EndDate`).
+- **Интелигентен импорт от документи (`.pdf`, `.docx`, `.txt`, `.md`):** Автоматично разделяне на многозадачни документи, почистване на PDF математически символи и нестандартни булети, разпознаване на език (C#/SQL) и екран за предварителен преглед и редакция преди запис, плюс готов `.docx` шаблон за изтегляне.
 
-### 2. Отбори (`Teams`)
+### 2. Състезания (`Competitions`) и Отбори (`Teams`)
 
-* Регистрация на отбори с ментор/ръководител и контактен имейл.
-* Директно записване от детайлната страница на конкретно състезание с предварително попълнени данни.
-* Сървърна защита срещу записване в затворени състезания.
-* Валидация за уникалност на името на отбора в рамките на едно състезание.
+- Пълен CRUD цикъл с начален и краен час (`EventDate`, `EndDate`), период за регистрация (`IsOpenForRegistration`) и лимит на членовете (`MaxTeamMembers`).
+- Регистрация на ученически отбори с ръководител/ментор, уникалност на името на отбора в рамките на състезанието и сървърна защита срещу записване в приключили събития.
 
-### 3. Предадени проекти (`ProjectSubmissions`)
+### 3. Предадени проекти (`ProjectSubmissions`) и Админ Code Review
 
-* Прикачване на разработка (заглавие и валидиран GitHub URL адрес) към регистриран отбор.
-* Бизнес правило: всеки отбор може да предаде само един финален проект.
-* Панел за оценяване от жури по скала от 0 до 100 точки.
+- Прикачване на финален проект с валидиран GitHub URL адрес и проверка през GitHub REST API.
+- **Административен и жури панел (`/Admin/Home/Submissions`):** Филтриране на предадените решения по състезание, задача и статус, преглед на изходния код с оцветяване на синтаксиса (Highlight.js) и възможност за ръчна корекция на точките и обратната връзка.
 
-### 4. Класиране (`Leaderboard`)
+### 4. Класиране на живо (`Leaderboard`), Протоколи и Грамоти
 
-* Автоматично класиране на отборите по получените точки в низходящ ред.
-* Интерактивно филтриране по състезание през падащо меню.
-* Визуални баджове за челната тройка (🥇 1-во, 🥈 2-ро, 🥉 3-то място).
-* Бързи връзки към GitHub хранилищата на прегледаните проекти.
+- **SignalR Live Updates (`/hubs/leaderboard`):** Таблицата с класирането се обновява автоматично при всяко ново решение в Арената или оценка от жури без презареждане на страницата.
+- **Официален експорт:** Генериране на официални протоколи в **Excel (`.xlsx`)** и **PDF (`.pdf`)** с пълна поддръжка на кирилица.
+- **PDF Грамоти и верификация:** Автоматично издаване на персонални грамоти с уникален код за проверка (`/Leaderboard/Verify`).
 
 ---
 
-## 🏗️ Архитектура на базата данни
+## 🏗️ Архитектура на проекта
 
-```text
-[ Competitions ] 1 ───────< N [ Teams ] 1 ─────── 1 [ ProjectSubmissions ]
-
-```
-
-* **Competitions:** `Id`, `Title`, `Description`, `EventDate`, `IsOpenForRegistration`, `MaxTeamMembers`
-* **Teams:** `Id`, `TeamName`, `MentorName`, `ContactEmail`, `RegisteredOn`, `MaxTeamMembers`, `CompetitionId`
-* **ProjectSubmissions:** `Id`, `ProjectTitle`, `GitHubUrl`, `SubmittedOn`, `Score`, `TeamId`
+    CodeClash.sln
+    ├── CodeClash/                  # ASP.NET Core MVC уеб приложение, Controllers, Areas/Admin, Hubs, Views
+    ├── CodeClash.Common/           # Общи константи, роли и изброими типове (ProblemLanguage, SubmissionStatus)
+    ├── CodeClash.Data/             # ApplicationDbContext, миграции и DbInitializer
+    ├── CodeClash.Data.Models/      # Entity модели (Competition, Team, CodingProblem, ProblemTestCase, CodeSubmission, ...)
+    ├── CodeClash.Services.Data/    # Бизнес логика (Arena, DocumentImport, Leaderboard, Export, Certificate, GitHub)
+    ├── CodeClash.Web.ViewModels/   # ViewModels за формуляри, импорт, класиране и админ преглед
+    └── CodeClash.Services.Tests/   # NUnit модулни тестове
 
 ---
 
@@ -67,66 +64,49 @@
 
 ### Предварителни изисквания
 
-* [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
-* Microsoft SQL Server (локална инсталация или Docker контейнер)
-* [JetBrains Rider](https://www.jetbrains.com/rider/) или [Visual Studio](https://visualstudio.microsoft.com/)
+- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- [JetBrains Rider](https://www.jetbrains.com/rider/) или [Visual Studio](https://visualstudio.microsoft.com/)
+- *(По избор)* Microsoft SQL Server — в режим `Development` приложението използва локална SQLite база (`CodeClash.db`) без нужда от допълнителна конфигурация.
 
 ### Инструкции за пускане
 
 1. **Клониране на хранилището:**
-```bash
-git clone https://github.com/<your-username>/CodeClash.git
-cd CodeClash
 
-```
+       git clone [https://github.com/TsenkovP/CodeClash.git](https://github.com/TsenkovP/CodeClash.git)
+       cd CodeClash
 
+2. **Възстановяване на пакетите и стартиране на проекта:**
 
-2. **Настройка на връзката с базата данни:**
+       dotnet restore
+       dotnet build
+       dotnet run --project CodeClash
 
-### Настройка на базата данни (appsettings.json)
-
-По подразбиране проектът е настроен за локален **SQL Server / LocalDB**:
-```json
-"DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=CodeClashDb;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True;"
-```
-
-
-3. **Стартиране на базата данни:**
-   Уверете се, че базата `CodeClashDb` съществува и таблиците са създадени според схемата на моделите.
-4. **Възстановяване на пакетите и стартиране на проекта:**
-```bash
-dotnet restore
-dotnet build
-dotnet run --project CodeClash
-
-```
-
-
-5. **Отворете в браузър:**
-   Навигирайте до адреса, изписан в конзолата (по подразбиране: `http://localhost:5064`).
+3. **Отворете в браузър:**
+   Навигирайте до адреса, изписан в конзолата (по подразбиране: `http://localhost:5064`). Базата данни, ролите (`Administrator`, `Judge`, `User`) и началните данни се инициализират автоматично при стартиране.
 
 ---
 
-## 📋 План за бъдещо надграждане
+## 🐳 Стартиране с Docker (с една команда)
 
-* [ ] Управление на роли и права чрез ASP.NET Core Identity (Администратор, Жури, Ръководител на отбор).
-* [ ] Обобщено информационно табло на началната страница (`Home Dashboard`).
-* [ ] Автоматизирана проверка на GitHub хранилищата през GitHub REST API.
-* [ ] Експорт на протоколите от класирането в PDF и Excel формат.
+Проектът включва `Dockerfile` и `docker-compose.yml`, които изграждат уеб приложението и стартират Microsoft SQL Server 2022 контейнер:
+
+    docker compose up --build -d
+
+След стартиране приложението е достъпно на **`http://localhost:8080`**.
+
+---
+
+## 📋 Реализирани етапи и планове
+
+- [x] Управление на роли и права чрез ASP.NET Core Identity (`Administrator`, `Judge`, `User`).
+- [x] Автоматизирана проверка на GitHub хранилищата през GitHub REST API.
+- [x] Експорт на протоколите от класирането в PDF и Excel формат + PDF грамоти с код за проверка.
+- [x] Състезателна Арена с изолирано изпълнение на C# и SQL задачи и таймер на кръга.
+- [x] Импорт на задачи от `.pdf`, `.docx`, `.txt` и `.md` документи с предварителен преглед и санитизация.
+- [x] Класиране в реално време чрез SignalR и панел за преглед на код (`Code Review`) за журито.
 
 ---
 
 ## 📄 Лиценз
 
 Проектът се разпространява под лиценз MIT.
----
-
-## 🐳 Стартиране с Docker (с една команда)
-
-Проектът включва `Dockerfile` и `docker-compose.yml`, които автоматично изграждат уеб приложението и стартират Microsoft SQL Server 2022 контейнер:
-
-```bash
-docker compose up --build -d
-```
-
-След стартиране приложението е достъпно на **`http://localhost:8080`**, а базата данни се инициализира автоматично.
