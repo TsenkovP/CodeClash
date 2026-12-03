@@ -17,21 +17,21 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
         string ext = Path.GetExtension(fileName).ToLowerInvariant();
         string rawText = ext switch
         {
-            ".pdf" => ExtractTextFromPdf(fileStream),
-            ".docx" => ExtractTextFromDocx(fileStream),
+            ".pdf" => ExtractTextFromPdfWithLines(fileStream),
+            ".docx" => ExtractTextFromDocxWithHeadings(fileStream),
             ".txt" or ".md" => await ExtractTextFromPlainAsync(fileStream),
             _ => throw new InvalidOperationException("Неподдържан формат. Качете .pdf, .docx, .txt или .md файл.")
         };
 
         if (string.IsNullOrWhiteSpace(rawText))
         {
-            throw new InvalidOperationException("Документът е празен или не съдържа разпознаваем текст (ако е сканирано изображение в PDF, конвертирайте го с OCR).");
+            throw new InvalidOperationException("Документът е празен или не съдържа разпознаваем текст.");
         }
 
         return ParseProblemsFromText(rawText, Path.GetFileNameWithoutExtension(fileName));
     }
 
-    private static string ExtractTextFromPdf(Stream stream)
+    private static string ExtractTextFromPdfWithLines(Stream stream)
     {
         using var ms = new MemoryStream();
         stream.CopyTo(ms);
@@ -39,16 +39,57 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
 
         var sb = new StringBuilder();
         using var pdf = PdfDocument.Open(ms);
+
         foreach (var page in pdf.GetPages())
         {
-            string pageText = page.Text;
-            sb.AppendLine(pageText);
+            var words = page.GetWords().ToList();
+            if (!words.Any())
+            {
+                if (!string.IsNullOrWhiteSpace(page.Text))
+                {
+                    sb.AppendLine(page.Text);
+                }
+                continue;
+            }
+
+            // Групираме думите по редове чрез Y-координатата (отгоре надолу)
+            var sortedWords = words
+                .OrderByDescending(w => Math.Round(w.BoundingBox.Bottom / 4.0))
+                .ThenBy(w => w.BoundingBox.Left)
+                .ToList();
+
+            double? currentY = null;
+            var lineWords = new List<string>();
+
+            foreach (var word in sortedWords)
+            {
+                double y = word.BoundingBox.Bottom;
+                if (currentY == null || Math.Abs(y - currentY.Value) <= 4.5)
+                {
+                    lineWords.Add(word.Text);
+                    currentY ??= y;
+                }
+                else
+                {
+                    sb.AppendLine(string.Join(" ", lineWords));
+                    lineWords.Clear();
+                    lineWords.Add(word.Text);
+                    currentY = y;
+                }
+            }
+
+            if (lineWords.Any())
+            {
+                sb.AppendLine(string.Join(" ", lineWords));
+            }
+
             sb.AppendLine();
         }
+
         return sb.ToString();
     }
 
-    private static string ExtractTextFromDocx(Stream stream)
+    private static string ExtractTextFromDocxWithHeadings(Stream stream)
     {
         using var ms = new MemoryStream();
         stream.CopyTo(ms);
@@ -63,17 +104,44 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
         {
             if (element is Paragraph p)
             {
-                sb.AppendLine(p.InnerText);
+                string text = p.InnerText.Trim();
+                if (string.IsNullOrEmpty(text))
+                {
+                    sb.AppendLine();
+                    continue;
+                }
+
+                string? styleId = p.ParagraphProperties?.ParagraphStyleId?.Val?.Value;
+                bool isSectionPart = Regex.IsMatch(text, @"^(Part\s+[IVXLC]+|Част\s+\d+|Exercises:|Упражнения:)", RegexOptions.IgnoreCase);
+
+                if (isSectionPart)
+                {
+                    // Маркираме основните раздели (напр. Part I - Queries for SoftUni Database)
+                    sb.AppendLine($"[SECTION] {text}");
+                }
+                else if (!string.IsNullOrEmpty(styleId) &&
+                         (styleId.StartsWith("Heading", StringComparison.OrdinalIgnoreCase) ||
+                          styleId.StartsWith("Title", StringComparison.OrdinalIgnoreCase) ||
+                          styleId.Contains("Заглавие", StringComparison.OrdinalIgnoreCase)))
+                {
+                    // В Word документи със заглавия на задачи (Heading 1/2/3) ги маркираме като отделна задача
+                    sb.AppendLine($"### Задача: {text.TrimStart('*', ' ')}");
+                }
+                else
+                {
+                    sb.AppendLine(text);
+                }
             }
             else if (element is Table tbl)
             {
                 foreach (var row in tbl.Elements<TableRow>())
                 {
-                    var cells = row.Elements<TableCell>().Select(c => c.InnerText.Trim());
+                    var cells = row.Elements<TableCell>().Select(c => Regex.Replace(c.InnerText.Trim(), @"\s+", " "));
                     sb.AppendLine(string.Join(" | ", cells));
                 }
             }
         }
+
         return sb.ToString();
     }
 
@@ -86,24 +154,49 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
     private static List<ImportedProblemItemViewModel> ParseProblemsFromText(string rawText, string fallbackTitle)
     {
         string normalized = rawText.Replace("\r\n", "\n").Replace("\r", "\n");
+
+        // Ако в текста има слепени "1. Задача ..." или "2. Задача ..." по средата на ред, ги пренасяме на нов ред
+        normalized = Regex.Replace(
+            normalized,
+            @"(?<!\n)\s+(\d+\.\s*Задача\s*[„""'«]?[^\n""'»]{2,80}[""'»]?)",
+            "\n$1",
+            RegexOptions.IgnoreCase);
+
         var lines = normalized.Split('\n');
 
-        var taskHeaderRegex = new Regex(@"^\s*(?:#+\s*)?(?:Задача|Problem)\s*(?:\d+\s*)?[:.\-]\s*(.+)$", RegexOptions.IgnoreCase);
-        var blocks = new List<(string Title, List<string> Lines)>();
+        // Разпознава:
+        // 1) "Задача 1: Заглавие" / "### Задача: Заглавие" / "Problem 2 - Title"
+        // 2) "1. Задача „Книга“" / "2. Задача: Домашен любимец" / "3. Задача Банкова сметка"
+        var taskHeaderRegex = new Regex(
+            @"^\s*(?:#+\s*)?(?:(?:Задача|Problem)\s*(?:\d+\s*)?[:.\-]\s*(?<t1>.+)|(?<num>\d+)\.\s*Задача\s*[:.\-]?\s*(?<t2>.+))$",
+            RegexOptions.IgnoreCase);
+
+        var blocks = new List<(string Title, List<string> Lines, bool IsExplicitTask)>();
         List<string>? currentLines = null;
         string currentTitle = fallbackTitle;
+        bool currentIsExplicit = false;
 
         foreach (var line in lines)
         {
+            if (line.StartsWith("[SECTION] "))
+            {
+                // Пропускаме заглавията на части ("Part I – Queries for SoftUni Database"), за да не влизат в предната задача
+                continue;
+            }
+
             var m = taskHeaderRegex.Match(line);
             if (m.Success)
             {
-                if (currentLines != null)
+                if (currentLines != null && currentLines.Any(l => !string.IsNullOrWhiteSpace(l)))
                 {
-                    blocks.Add((currentTitle, currentLines));
+                    blocks.Add((currentTitle, currentLines, currentIsExplicit));
                 }
-                currentTitle = m.Groups[1].Value.Trim();
+
+                string rawTitle = m.Groups["t1"].Success ? m.Groups["t1"].Value : m.Groups["t2"].Value;
+                string numPrefix = m.Groups["num"].Success ? $"{m.Groups["num"].Value}. " : string.Empty;
+                currentTitle = (numPrefix + rawTitle.Trim().Trim('„', '"', '“', '”', '«', '»')).Trim();
                 currentLines = new List<string>();
+                currentIsExplicit = true;
             }
             else
             {
@@ -114,11 +207,17 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
 
         if (currentLines != null && currentLines.Any(l => !string.IsNullOrWhiteSpace(l)))
         {
-            blocks.Add((currentTitle, currentLines));
+            blocks.Add((currentTitle, currentLines, currentIsExplicit));
+        }
+
+        // Ако има разпознати ясни задачи (IsExplicitTask == true), премахваме уводния блок преди Задача 1 (напр. "Препоръки към учениците")
+        if (blocks.Count > 1 && !blocks[0].IsExplicitTask)
+        {
+            blocks.RemoveAt(0);
         }
 
         var result = new List<ImportedProblemItemViewModel>();
-        foreach (var (title, blockLines) in blocks)
+        foreach (var (title, blockLines, _) in blocks)
         {
             result.Add(ParseSingleProblemBlock(title, blockLines));
         }
@@ -134,7 +233,7 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
         };
 
         var sectionRegex = new Regex(
-            @"^\s*(?:#+\s*)?(?<key>Език|Language|Точки|Points|Условие|Description|Начален код|Starter\s*Code|SQL\s*скрипт|Setup\s*SQL|Примерен\s*вход|Sample\s*Input|Вход|Input|Примерен\s*изход|Очакван\s*изход|Sample\s*Output|Изход|Output|Скрит\s*вход|Hidden\s*Input|Скрит\s*изход|Hidden\s*Output)\s*:\s*(?<val>.*)$",
+            @"^\s*(?:#+\s*)?(?<key>Език|Language|Точки|Points|Условие|Description|Начален код|Starter\s*Code|SQL\s*скрипт|Setup\s*SQL|Примерен\s*вход|Sample\s*Input|Вход|Input|Примерен\s*изход|Очакван\s*изход|Sample\s*Output|Изход|Output|Скрит\s*вход|Hidden\s*Input|Скрит\s*изход|Hidden\s*Output|Example\s*Output|Example)\s*:?\s*(?<val>.*)$",
             RegexOptions.IgnoreCase);
 
         string activeSection = "description";
@@ -149,16 +248,26 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
             ["hiddenOut"] = new()
         };
 
+        bool hasExplicitLanguage = false;
+        bool isSoftUniExampleTable = false;
+        int exampleRowIndex = 0;
+
         foreach (var rawLine in lines)
         {
+            string trimmed = rawLine.Trim();
             var match = sectionRegex.Match(rawLine);
-            if (match.Success)
+
+            // За да не задействаме секция върху изречение от типа "Вход: програмата чете...", изискваме двоеточие освен за самостоятелен ред "Example" / "Output"
+            bool isStandaloneExampleHeader = Regex.IsMatch(trimmed, @"^(Example|Example\s+Output|Output)$", RegexOptions.IgnoreCase);
+
+            if (match.Success && (rawLine.Contains(':') || isStandaloneExampleHeader))
             {
                 string key = match.Groups["key"].Value.Trim().ToLowerInvariant();
                 string inlineVal = match.Groups["val"].Value.Trim();
 
                 if (key is "език" or "language")
                 {
+                    hasExplicitLanguage = true;
                     item.Language = inlineVal.Contains("sql", StringComparison.OrdinalIgnoreCase)
                         ? ProblemLanguage.Sql
                         : ProblemLanguage.CSharp;
@@ -175,6 +284,14 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
                     continue;
                 }
 
+                if (key is "example" or "example output")
+                {
+                    activeSection = "sampleOut";
+                    isSoftUniExampleTable = true;
+                    exampleRowIndex = 0;
+                    continue;
+                }
+
                 activeSection = key switch
                 {
                     "условие" or "description" => "description",
@@ -187,6 +304,7 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
                     _ => activeSection
                 };
 
+                isSoftUniExampleTable = false;
                 if (!string.IsNullOrEmpty(inlineVal))
                 {
                     buffers[activeSection].AppendLine(inlineVal);
@@ -194,6 +312,25 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
             }
             else
             {
+                if (activeSection == "sampleOut" && isSoftUniExampleTable)
+                {
+                    if (string.IsNullOrWhiteSpace(trimmed))
+                    {
+                        continue;
+                    }
+                    // Пропускаме заглавния ред на таблицата (първия ред след Example) и редовете с многоточие "…"
+                    if (exampleRowIndex == 0)
+                    {
+                        exampleRowIndex++;
+                        continue;
+                    }
+                    exampleRowIndex++;
+                    if (trimmed.StartsWith("…") || trimmed.StartsWith("..."))
+                    {
+                        continue;
+                    }
+                }
+
                 buffers[activeSection].AppendLine(rawLine);
             }
         }
@@ -209,6 +346,13 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
         if (string.IsNullOrWhiteSpace(item.Description))
         {
             item.Description = string.Join(Environment.NewLine, lines).Trim();
+        }
+
+        // Автоматично разпознаване на SQL задачи, ако не е указан език изрично
+        if (!hasExplicitLanguage &&
+            Regex.IsMatch(item.Description, @"\b(SQL\s+query|Create\s+a\s+query|Write\s+a\s+query|SELECT\s+|JOIN\s+|CREATE\s+TABLE|CREATE\s+VIEW|база\s+данни|SQL\s+заявка)\b", RegexOptions.IgnoreCase))
+        {
+            item.Language = ProblemLanguage.Sql;
         }
 
         if (string.IsNullOrWhiteSpace(item.StarterCode) && item.Language == ProblemLanguage.CSharp)
