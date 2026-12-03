@@ -13,13 +13,15 @@ namespace CodeClash.Controllers;
 public class ArenaController : Controller
 {
     private readonly IArenaService arenaService;
+    private readonly IProblemDocumentImportService documentImportService;
     private readonly ICompetitionService competitionService;
     private readonly UserManager<ApplicationUser> userManager;
     private readonly SignInManager<ApplicationUser> signInManager;
 
-    public ArenaController(IArenaService arenaService, ICompetitionService competitionService, UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
+    public ArenaController(IArenaService arenaService, IProblemDocumentImportService documentImportService, ICompetitionService competitionService, UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
     {
         this.arenaService = arenaService;
+        this.documentImportService = documentImportService;
         this.competitionService = competitionService;
         this.userManager = userManager;
         this.signInManager = signInManager;
@@ -108,5 +110,103 @@ public class ArenaController : Controller
         int id = await this.arenaService.CreateProblemAsync(model);
         TempData["SuccessMessage"] = "Задачата беше създадена успешно!";
         return RedirectToAction(nameof(Solve), new { id });
+    }
+
+    [HttpGet]
+    [Authorize(Roles = AdminRoleName)]
+    public async Task<IActionResult> Import(int? competitionId = null)
+    {
+        var comps = await this.competitionService.AllAsync(itemsPerPage: 100);
+        ViewBag.Competitions = new SelectList(comps.Competitions, "Id", "Title", competitionId);
+        return View(new ProblemImportViewModel { CompetitionId = competitionId });
+    }
+
+    [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ParseDocument(IFormFile? documentFile, int? competitionId)
+    {
+        var comps = await this.competitionService.AllAsync(itemsPerPage: 100);
+        ViewBag.Competitions = new SelectList(comps.Competitions, "Id", "Title", competitionId);
+
+        if (documentFile == null || documentFile.Length == 0)
+        {
+            TempData["ErrorMessage"] = "Моля, изберете PDF (.pdf), Word (.docx) или текстов (.txt/.md) файл.";
+            return View("Import", new ProblemImportViewModel { CompetitionId = competitionId });
+        }
+
+        try
+        {
+            using var stream = documentFile.OpenReadStream();
+            var parsed = await this.documentImportService.ParseDocumentAsync(stream, documentFile.FileName);
+            var model = new ProblemImportViewModel
+            {
+                CompetitionId = competitionId,
+                SourceFileName = documentFile.FileName,
+                Problems = parsed
+            };
+            TempData["SuccessMessage"] = $"Разчетени са {parsed.Count} задачи от „{documentFile.FileName}“. Прегледайте ги и натиснете „Запази в Арената“.";
+            return View("Import", model);
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+            return View("Import", new ProblemImportViewModel { CompetitionId = competitionId });
+        }
+    }
+
+    [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmImport(ProblemImportViewModel model)
+    {
+        var comps = await this.competitionService.AllAsync(itemsPerPage: 100);
+        ViewBag.Competitions = new SelectList(comps.Competitions, "Id", "Title", model.CompetitionId);
+
+        var selected = model.Problems.Where(p => p.Include).ToList();
+        if (!selected.Any())
+        {
+            ModelState.AddModelError(string.Empty, "Изберете поне една задача за импортиране.");
+            return View("Import", model);
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return View("Import", model);
+        }
+
+        int createdCount = 0;
+        foreach (var item in selected)
+        {
+            await this.arenaService.CreateProblemAsync(new CodingProblemFormModel
+            {
+                Title = item.Title,
+                Description = item.Description,
+                Language = item.Language,
+                MaxPoints = item.MaxPoints,
+                CompetitionId = model.CompetitionId,
+                StarterCode = item.StarterCode,
+                SetupSqlScript = item.SetupSqlScript,
+                SampleInput = item.SampleInput,
+                SampleExpectedOutput = item.SampleExpectedOutput,
+                HiddenInput = item.HiddenInput,
+                HiddenExpectedOutput = item.HiddenExpectedOutput
+            });
+            createdCount++;
+        }
+
+        TempData["SuccessMessage"] = $"Успешно добавихте {createdCount} задачи в Арената!";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet]
+    [Authorize(Roles = AdminRoleName)]
+    public IActionResult DownloadDocxTemplate()
+    {
+        byte[] bytes = this.documentImportService.GenerateSampleDocxTemplate();
+        return File(
+            bytes,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "CodeClash_Shablon_Zadachi.docx");
     }
 }

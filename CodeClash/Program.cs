@@ -53,6 +53,7 @@ builder.Services.AddScoped<ITeamService, TeamService>();
 builder.Services.AddScoped<ISubmissionService, SubmissionService>();
 builder.Services.AddScoped<ILeaderboardService, LeaderboardService>();
 builder.Services.AddScoped<IArenaService, ArenaService>();
+builder.Services.AddScoped<IProblemDocumentImportService, ProblemDocumentImportService>();
 
 // Регистрация на шрифт с поддръжка на кирилица за QuestPDF (Linux / Azure)
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;

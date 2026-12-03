@@ -1,0 +1,139 @@
+@using CodeClash.Common.Enums
+@model CodeClash.Web.ViewModels.Arena.ProblemImportViewModel
+@{
+    ViewData["Title"] = "Импорт на задачи от документ";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">Импорт на задачи от PDF / Word / Текст</h2>
+        <p class="text-muted mb-0">Качете документ с една или няколко задачи и ги прегледайте преди запис.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="DownloadDocxTemplate" class="btn btn-outline-primary">Изтегли шаблон (.docx)</a>
+        <a asp-action="Create" class="btn btn-outline-secondary">Ръчно създаване</a>
+    </div>
+</div>
+
+<div class="card shadow-sm p-4 mb-4">
+    <form asp-action="ParseDocument" method="post" enctype="multipart/form-data" class="row g-3 align-items-end">
+        <div class="col-md-5">
+            <label for="documentFile" class="form-label fw-bold">Изберете документ (.pdf, .docx, .txt, .md)</label>
+            <input type="file" id="documentFile" name="documentFile" accept=".pdf,.docx,.txt,.md" class="form-control" required />
+        </div>
+        <div class="col-md-4">
+            <label asp-for="CompetitionId" class="form-label fw-bold">Състезание (по избор)</label>
+            <select asp-for="CompetitionId" asp-items="ViewBag.Competitions" class="form-select">
+                <option value="">-- Свободна тренировка --</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-primary w-100">Разчети документа</button>
+        </div>
+    </form>
+    <div class="mt-3 small text-muted">
+        <strong>Поддържани етикети в документа:</strong>
+        <code>Задача 1: Заглавие</code>, <code>Език: C# / SQL</code>, <code>Точки: 100</code>, <code>Условие:</code>, <code>Начален код:</code>, <code>SQL скрипт:</code>, <code>Вход:</code>, <code>Изход:</code>, <code>Скрит вход:</code>, <code>Скрит изход:</code>.
+        Ако качите стандартен PDF без етикети, целият текст ще се зареди в полето <em>Условие</em> за бързо допълване.
+    </div>
+</div>
+
+@if (Model.Problems.Any())
+{
+    <form asp-action="ConfirmImport" method="post">
+        <input type="hidden" asp-for="SourceFileName" />
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+        <div class="card shadow-sm p-3 mb-3 bg-light">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <strong>Файл:</strong> @Model.SourceFileName (@Model.Problems.Count задачи)
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="CompetitionId" class="form-label mb-1 small fw-bold">Закачи избраните задачи към състезание:</label>
+                    <select asp-for="CompetitionId" asp-items="ViewBag.Competitions" class="form-select form-select-sm">
+                        <option value="">-- Свободна тренировка --</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        @for (int i = 0; i < Model.Problems.Count; i++)
+        {
+            <div class="card shadow-sm mb-4 border-primary">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <div class="form-check mb-0">
+                        <input asp-for="Problems[i].Include" class="form-check-input" />
+                        <label asp-for="Problems[i].Include" class="form-check-label fw-bold">
+                            Включи Задача #@(i + 1)
+                        </label>
+                    </div>
+                    <span class="badge bg-light text-dark">Преглед и редакция</span>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Заглавие</label>
+                            <input asp-for="Problems[i].Title" class="form-control" />
+                            <span asp-validation-for="Problems[i].Title" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold">Език</label>
+                            <select asp-for="Problems[i].Language" asp-items="Html.GetEnumSelectList<ProblemLanguage>()" class="form-select"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold">Точки</label>
+                            <input asp-for="Problems[i].MaxPoints" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Условие на задачата</label>
+                        <textarea asp-for="Problems[i].Description" class="form-control" rows="4"></textarea>
+                        <span asp-validation-for="Problems[i].Description" class="text-danger"></span>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Начален код (за C#)</label>
+                            <textarea asp-for="Problems[i].StarterCode" class="form-control font-monospace small" rows="3"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">SQL скрипт (само за SQL)</label>
+                            <textarea asp-for="Problems[i].SetupSqlScript" class="form-control font-monospace small" rows="3"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label">Примерен вход</label>
+                            <textarea asp-for="Problems[i].SampleInput" class="form-control font-monospace small" rows="3"></textarea>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold">Очакван изход *</label>
+                            <textarea asp-for="Problems[i].SampleExpectedOutput" class="form-control font-monospace small" rows="3"></textarea>
+                            <span asp-validation-for="Problems[i].SampleExpectedOutput" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Скрит вход</label>
+                            <textarea asp-for="Problems[i].HiddenInput" class="form-control font-monospace small" rows="3"></textarea>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Скрит изход</label>
+                            <textarea asp-for="Problems[i].HiddenExpectedOutput" class="form-control font-monospace small" rows="3"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="d-flex gap-2 mb-5">
+            <button type="submit" class="btn btn-success btn-lg px-4">Запази избраните задачи в Арената</button>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-lg">Отказ</a>
+        </div>
+    </form>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

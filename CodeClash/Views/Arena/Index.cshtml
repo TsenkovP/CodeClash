@@ -11,7 +11,10 @@
     </div>
     @if (User.IsInRole(AdminRoleName))
     {
-        <a asp-action="Create" class="btn btn-success">+ Нова задача</a>
+        <div class="d-flex gap-2">
+            <a asp-action="Import" class="btn btn-outline-primary">Импорт от PDF / Word</a>
+            <a asp-action="Create" class="btn btn-success">+ Нова задача</a>
+        </div>
     }
 </div>
 
