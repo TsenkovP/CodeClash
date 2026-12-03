@@ -28,7 +28,46 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
             throw new InvalidOperationException("Документът е празен или не съдържа разпознаваем текст.");
         }
 
+        rawText = CleanExtractedText(rawText);
         return ParseProblemsFromText(rawText, Path.GetFileNameWithoutExtension(fileName));
+    }
+
+    private static string CleanExtractedText(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+
+        // 1. Нормализиране на Unicode (NFKC превръща математическите курсивни символи 𝑎, 𝑏, 𝑐 в нормални a, b, c)
+        string cleaned = text.Normalize(NormalizationForm.FormKC);
+
+        var sb = new StringBuilder(cleaned.Length);
+        foreach (char ch in cleaned)
+        {
+            // Замяна на Private Use Area (U+E000..U+F8FF) и специални булети (❏, ▪, ▫, Ο) с нормален булет
+            if ((ch >= '\uE000' && ch <= '\uF8FF') || ch == '\u274F' || ch == '\u2750' || ch == '\u25A1' || ch == '\u25AA' || ch == '\u25AB')
+            {
+                sb.Append("• ");
+            }
+            else if (ch == '\uFFFD' || (char.IsControl(ch) && ch != '\n' && ch != '\r' && ch != '\t'))
+            {
+                // Пропускаме невалидни/контролни символи
+            }
+            else
+            {
+                sb.Append(ch);
+            }
+        }
+
+        cleaned = sb.ToString();
+
+        // 2. Почистване на артефакти от формули в PDF (!"#, висящи редове само от $ или •)
+        cleaned = cleaned.Replace("!\"#", "");
+        cleaned = Regex.Replace(cleaned, @"(?:\$\s*){2,}", "");
+        cleaned = Regex.Replace(cleaned, @"^\s*[•\$❏]+\s*$", "", RegexOptions.Multiline);
+        cleaned = Regex.Replace(cleaned, @"^\s*•\s+•\s*", "• ", RegexOptions.Multiline);
+        cleaned = Regex.Replace(cleaned, @"[ \t]{2,}", " ");
+        cleaned = Regex.Replace(cleaned, @"\n{3,}", "\n\n");
+
+        return cleaned.Trim();
     }
 
     private static string ExtractTextFromPdfWithLines(Stream stream)
