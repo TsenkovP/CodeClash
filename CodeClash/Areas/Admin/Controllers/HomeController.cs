@@ -1,33 +1,45 @@
+using CodeClash.Common.Enums;
+using CodeClash.Data;
 using CodeClash.Data.Models;
+using CodeClash.Hubs;
 using CodeClash.Services.Data.Interfaces;
 using CodeClash.Web.ViewModels.Admin;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using static CodeClash.Common.GeneralApplicationConstants;
 
 namespace CodeClash.Areas.Admin.Controllers;
 
 [Area(AdminAreaName)]
-[Authorize(Roles = AdminRoleName)]
+[Authorize(Roles = AdminRoleName + "," + JudgeRoleName)]
 public class HomeController : Controller
 {
     private readonly UserManager<ApplicationUser> userManager;
     private readonly ICompetitionService competitionService;
     private readonly ITeamService teamService;
+    private readonly ApplicationDbContext dbContext;
+    private readonly IHubContext<LeaderboardHub> leaderboardHub;
 
     public HomeController(
         UserManager<ApplicationUser> userManager,
         ICompetitionService competitionService,
-        ITeamService teamService)
+        ITeamService teamService,
+        ApplicationDbContext dbContext,
+        IHubContext<LeaderboardHub> leaderboardHub)
     {
         this.userManager = userManager;
         this.competitionService = competitionService;
         this.teamService = teamService;
+        this.dbContext = dbContext;
+        this.leaderboardHub = leaderboardHub;
     }
 
     [HttpGet]
+    [Authorize(Roles = AdminRoleName)]
     public async Task<IActionResult> Index()
     {
         var users = await this.userManager.Users.ToListAsync();
@@ -51,11 +63,13 @@ public class HomeController : Controller
 
         ViewBag.Competitions = competitions.Competitions;
         ViewBag.TeamsCount = teams.Count();
+        ViewBag.SubmissionsCount = await this.dbContext.CodeSubmissions.CountAsync();
 
         return View(model);
     }
 
     [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleJudgeRole(string userId)
     {
@@ -80,6 +94,7 @@ public class HomeController : Controller
     }
 
     [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteCompetition(int id)
     {
@@ -89,5 +104,146 @@ public class HomeController : Controller
             : "Състезанието не беше намерено.";
 
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Submissions(int? competitionId = null, int? problemId = null, SubmissionStatus? status = null)
+    {
+        var query = this.dbContext.CodeSubmissions
+            .Include(s => s.User)
+            .Include(s => s.CodingProblem)
+                .ThenInclude(p => p.Competition)
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (competitionId.HasValue)
+        {
+            query = query.Where(s => s.CodingProblem.CompetitionId == competitionId.Value);
+        }
+
+        if (problemId.HasValue)
+        {
+            query = query.Where(s => s.CodingProblemId == problemId.Value);
+        }
+
+        if (status.HasValue)
+        {
+            query = query.Where(s => s.Status == status.Value);
+        }
+
+        var submissions = await query
+            .OrderByDescending(s => s.SubmittedOn)
+            .Take(200)
+            .ToListAsync();
+
+        var userIds = submissions.Select(s => s.UserId).Distinct().ToList();
+        var userEmails = submissions.Select(s => s.User.Email).Where(e => e != null).Distinct().ToList();
+        var userTeams = await this.dbContext.Teams
+            .Where(t => (t.MentorUserId != null && userIds.Contains(t.MentorUserId)) || userEmails.Contains(t.ContactEmail))
+            .Select(t => new { t.Name, t.MentorUserId, t.ContactEmail })
+            .ToListAsync();
+
+        var list = submissions.Select(s =>
+        {
+            var team = userTeams.FirstOrDefault(t => t.MentorUserId == s.UserId || string.Equals(t.ContactEmail, s.User.Email, StringComparison.OrdinalIgnoreCase));
+            return new SubmissionListItemViewModel
+            {
+                Id = s.Id,
+                StudentName = $"{s.User.FirstName} {s.User.LastName}".Trim(),
+                StudentEmail = s.User.Email ?? string.Empty,
+                TeamName = team?.Name,
+                ProblemId = s.CodingProblemId,
+                ProblemTitle = s.CodingProblem.Title,
+                Language = s.CodingProblem.Language,
+                CompetitionTitle = s.CodingProblem.Competition?.Title,
+                Status = s.Status,
+                PassedTests = s.PassedTests,
+                TotalTests = s.TotalTests,
+                EarnedPoints = s.EarnedPoints,
+                MaxPoints = s.CodingProblem.MaxPoints,
+                ExecutionTimeMs = s.ExecutionTimeMs,
+                SubmittedOn = s.SubmittedOn
+            };
+        }).ToList();
+
+        var comps = await this.competitionService.AllAsync(itemsPerPage: 100);
+        var problems = await this.dbContext.CodingProblems
+            .AsNoTracking()
+            .OrderBy(p => p.Title)
+            .Select(p => new { p.Id, p.Title })
+            .ToListAsync();
+
+        ViewBag.Competitions = new SelectList(comps.Competitions, "Id", "Title", competitionId);
+        ViewBag.Problems = new SelectList(problems, "Id", "Title", problemId);
+        ViewBag.SelectedStatus = status;
+
+        return View(list);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> SubmissionDetails(int id)
+    {
+        var s = await this.dbContext.CodeSubmissions
+            .Include(x => x.User)
+            .Include(x => x.CodingProblem)
+                .ThenInclude(p => p.Competition)
+            .FirstOrDefaultAsync(x => x.Id == id);
+
+        if (s == null)
+        {
+            return NotFound();
+        }
+
+        var team = await this.dbContext.Teams
+            .Where(t => t.MentorUserId == s.UserId || t.ContactEmail == s.User.Email)
+            .Select(t => t.Name)
+            .FirstOrDefaultAsync();
+
+        var model = new SubmissionDetailReviewViewModel
+        {
+            Id = s.Id,
+            StudentName = $"{s.User.FirstName} {s.User.LastName}".Trim(),
+            StudentEmail = s.User.Email ?? string.Empty,
+            TeamName = team,
+            ProblemId = s.CodingProblemId,
+            ProblemTitle = s.CodingProblem.Title,
+            Language = s.CodingProblem.Language,
+            CompetitionTitle = s.CodingProblem.Competition?.Title,
+            Status = s.Status,
+            PassedTests = s.PassedTests,
+            TotalTests = s.TotalTests,
+            EarnedPoints = s.EarnedPoints,
+            MaxPoints = s.CodingProblem.MaxPoints,
+            ExecutionTimeMs = s.ExecutionTimeMs,
+            SubmittedOn = s.SubmittedOn,
+            SourceCode = s.SourceCode,
+            FeedbackMessage = s.FeedbackMessage
+        };
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateSubmissionScore(int id, int earnedPoints, SubmissionStatus status, string? feedbackMessage)
+    {
+        var s = await this.dbContext.CodeSubmissions
+            .Include(x => x.CodingProblem)
+            .FirstOrDefaultAsync(x => x.Id == id);
+
+        if (s == null)
+        {
+            return NotFound();
+        }
+
+        s.EarnedPoints = Math.Clamp(earnedPoints, 0, s.CodingProblem.MaxPoints);
+        s.Status = status;
+        s.FeedbackMessage = feedbackMessage;
+
+        await this.dbContext.SaveChangesAsync();
+        await this.leaderboardHub.Clients.All.SendAsync("LeaderboardUpdated", new { submissionId = s.Id });
+
+        TempData["SuccessMessage"] = $"Оценката за решение #{s.Id} беше обновена ({s.EarnedPoints} / {s.CodingProblem.MaxPoints} т.).";
+        return RedirectToAction(nameof(SubmissionDetails), new { id = s.Id });
     }
 }

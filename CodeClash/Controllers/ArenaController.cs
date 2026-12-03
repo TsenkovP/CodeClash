@@ -1,3 +1,5 @@
+using CodeClash.Hubs;
+using Microsoft.AspNetCore.SignalR;
 using System.Security.Claims;
 using CodeClash.Services.Data.Interfaces;
 using CodeClash.Web.ViewModels.Arena;
@@ -14,14 +16,16 @@ public class ArenaController : Controller
 {
     private readonly IArenaService arenaService;
     private readonly IProblemDocumentImportService documentImportService;
+    private readonly IHubContext<LeaderboardHub> leaderboardHub;
     private readonly ICompetitionService competitionService;
     private readonly UserManager<ApplicationUser> userManager;
     private readonly SignInManager<ApplicationUser> signInManager;
 
-    public ArenaController(IArenaService arenaService, IProblemDocumentImportService documentImportService, ICompetitionService competitionService, UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
+    public ArenaController(IArenaService arenaService, IProblemDocumentImportService documentImportService, ICompetitionService competitionService, UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, IHubContext<LeaderboardHub> leaderboardHub)
     {
         this.arenaService = arenaService;
         this.documentImportService = documentImportService;
+        this.leaderboardHub = leaderboardHub;
         this.competitionService = competitionService;
         this.userManager = userManager;
         this.signInManager = signInManager;

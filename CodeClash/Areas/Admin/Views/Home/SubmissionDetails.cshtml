@@ -1,0 +1,86 @@
+@using CodeClash.Common.Enums
+@model CodeClash.Web.ViewModels.Admin.SubmissionDetailReviewViewModel
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = $"Решение #{Model.Id} — {Model.ProblemTitle}";
+    string langClass = Model.Language == ProblemLanguage.CSharp ? "language-csharp" : "language-sql";
+}
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/vs2015.min.css" />
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">Решение #@Model.Id — @Model.ProblemTitle</h3>
+        <div class="text-muted">
+            Участник: <strong>@(string.IsNullOrWhiteSpace(Model.StudentName) ? Model.StudentEmail : Model.StudentName)</strong>
+            (@Model.StudentEmail)
+            @if (!string.IsNullOrWhiteSpace(Model.TeamName))
+            {
+                <span> | Отбор: <strong>@Model.TeamName</strong></span>
+            }
+        </div>
+    </div>
+    <a asp-action="Submissions" class="btn btn-outline-secondary">← Всички решения</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <span>Изходен код (@(Model.Language == ProblemLanguage.CSharp ? "C# (.NET 9)" : "SQL (SQLite)"))</span>
+                <button type="button" class="btn btn-sm btn-outline-light" onclick="navigator.clipboard.writeText(document.getElementById('rawCode').innerText)">Копирай кода</button>
+            </div>
+            <div class="card-body p-0">
+                <pre class="m-0 rounded-bottom"><code id="rawCode" class="@langClass" style="font-size: 0.92rem; padding: 1.25rem;">@Model.SourceCode</code></pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header fw-bold">Автоматична оценка</div>
+            <div class="card-body">
+                <p class="mb-2"><strong>Състезание:</strong> @(Model.CompetitionTitle ?? "Свободна тренировка")</p>
+                <p class="mb-2"><strong>Преминати тестове:</strong> @Model.PassedTests / @Model.TotalTests</p>
+                <p class="mb-2"><strong>Време за изпълнение:</strong> @Model.ExecutionTimeMs ms</p>
+                <p class="mb-0"><strong>Дата и час:</strong> @Model.SubmittedOn.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</p>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-primary">
+            <div class="card-header bg-primary text-white fw-bold">Модерация / Оценка от жури</div>
+            <div class="card-body">
+                <form asp-action="UpdateSubmissionScore" method="post">
+                    <input type="hidden" name="id" value="@Model.Id" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Статус</label>
+                        <select name="status" class="form-select">
+                            @foreach (SubmissionStatus st in Enum.GetValues(typeof(SubmissionStatus)))
+                            {
+                                <option value="@st" selected="@(Model.Status == st)">@st</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Точки (макс. @Model.MaxPoints)</label>
+                        <input type="number" name="earnedPoints" value="@Model.EarnedPoints" min="0" max="@Model.MaxPoints" class="form-control" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Коментар / Системно съобщение</label>
+                        <textarea name="feedbackMessage" class="form-control" rows="4">@Model.FeedbackMessage</textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-success w-100">Запази оценката и обнови класирането</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script>hljs.highlightAll();</script>
+}

@@ -5,32 +5,45 @@
     var competitions = ViewBag.Competitions as IEnumerable<CompetitionAllViewModel> ?? Enumerable.Empty<CompetitionAllViewModel>();
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>
         <h2 class="fw-bold text-danger mb-0">Административен панел</h2>
-        <p class="text-muted mb-0">Управление на роли на журито и модерация на състезания</p>
+        <p class="text-muted mb-0">Управление на роли на журито, модерация и проверка на предаден код</p>
     </div>
-    <a asp-area="" asp-controller="Competitions" asp-action="Create" class="btn btn-success">+ Създай състезание</a>
+    <div class="d-flex gap-2">
+        <a asp-area="Admin" asp-controller="Home" asp-action="Submissions" class="btn btn-primary">
+            Преглед на предаден код (@(ViewBag.SubmissionsCount ?? 0))
+        </a>
+        <a asp-area="" asp-controller="Competitions" asp-action="Create" class="btn btn-success">+ Създай състезание</a>
+    </div>
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="card bg-primary text-white shadow-sm p-3">
             <div class="small">Регистрирани потребители</div>
             <div class="fs-2 fw-bold">@Model.Count()</div>
         </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="card bg-success text-white shadow-sm p-3">
-            <div class="small">Активни и минали състезания</div>
+            <div class="small">Състезания</div>
             <div class="fs-2 fw-bold">@competitions.Count()</div>
         </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="card bg-dark text-white shadow-sm p-3">
             <div class="small">Общо отбори</div>
             <div class="fs-2 fw-bold">@ViewBag.TeamsCount</div>
         </div>
+    </div>
+    <div class="col-md-3">
+        <a asp-area="Admin" asp-controller="Home" asp-action="Submissions" class="text-decoration-none">
+            <div class="card bg-info text-dark shadow-sm p-3">
+                <div class="small fw-bold">Предадени решения (Арена)</div>
+                <div class="fs-2 fw-bold">@(ViewBag.SubmissionsCount ?? 0)</div>
+            </div>
+        </a>
     </div>
 </div>
 
@@ -88,6 +101,7 @@
                 <td>@comp.EventDate.ToString("dd.MM.yyyy")</td>
                 <td>@comp.RegisteredTeamsCount</td>
                 <td>
+                    <a asp-area="Admin" asp-controller="Home" asp-action="Submissions" asp-route-competitionId="@comp.Id" class="btn btn-sm btn-outline-primary">Решения</a>
                     <a asp-area="" asp-controller="Competitions" asp-action="Edit" asp-route-id="@comp.Id" class="btn btn-sm btn-outline-secondary">Редакция</a>
                     <form asp-action="DeleteCompetition" method="post" class="d-inline" onsubmit="return confirm('Сигурни ли сте, че искате да изтриете това състезание?');">
                         <input type="hidden" name="id" value="@comp.Id" />

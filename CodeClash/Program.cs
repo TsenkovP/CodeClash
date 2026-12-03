@@ -1,3 +1,4 @@
+using CodeClash.Hubs;
 using CodeClash.Data;
 using CodeClash.Data.Models;
 using Microsoft.AspNetCore.Identity;
@@ -13,6 +14,7 @@ builder.Services.AddScoped<ILeaderboardExportService, LeaderboardExportService>(
 builder.Services.AddScoped<ICertificateService, CertificateService>();
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
+builder.Services.AddSignalR();
 
 var sqlServerConn = builder.Configuration.GetConnectionString("DefaultConnection");
 var hasRealSqlServer = !string.IsNullOrWhiteSpace(sqlServerConn) &&
@@ -115,5 +117,6 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.MapRazorPages();
+app.MapHub<LeaderboardHub>("/hubs/leaderboard");
 
 app.Run();

@@ -34,6 +34,14 @@ public class LeaderboardController : Controller
         return View(entries);
     }
 
+
+    [HttpGet]
+    public async Task<IActionResult> LiveData(int? competitionId)
+    {
+        var entries = await this.leaderboardService.GetLeaderboardAsync(competitionId);
+        return Json(entries);
+    }
+
     [HttpGet]
     public async Task<IActionResult> ExportExcel(int? competitionId)
     {

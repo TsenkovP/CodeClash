@@ -1,0 +1,110 @@
+@using CodeClash.Common.Enums
+@model IEnumerable<CodeClash.Web.ViewModels.Admin.SubmissionListItemViewModel>
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Преглед на предаден код (Code Review)";
+    SubmissionStatus? selectedStatus = ViewBag.SelectedStatus as SubmissionStatus?;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Преглед на предаден код (Code Review)</h2>
+        <p class="text-muted mb-0">Проверка на решенията на участниците за плагиатство и ръчно оценяване от жури</p>
+    </div>
+    <a asp-area="Admin" asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">← Обратно към Админ панел</a>
+</div>
+
+<form method="get" class="card shadow-sm p-3 mb-4 bg-light">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-bold">Състезание</label>
+            <select name="competitionId" asp-items="ViewBag.Competitions" class="form-select form-select-sm">
+                <option value="">-- Всички състезания --</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-bold">Задача</label>
+            <select name="problemId" asp-items="ViewBag.Problems" class="form-select form-select-sm">
+                <option value="">-- Всички задачи --</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-bold">Статус</label>
+            <select name="status" class="form-select form-select-sm">
+                <option value="">-- Всички --</option>
+                @foreach (SubmissionStatus st in Enum.GetValues(typeof(SubmissionStatus)))
+                {
+                    <option value="@st" selected="@(selectedStatus == st)">@st</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-1">
+            <button type="submit" class="btn btn-sm btn-primary w-100">Филтрирай</button>
+            <a asp-action="Submissions" class="btn btn-sm btn-outline-secondary">Изчисти</a>
+        </div>
+    </div>
+</form>
+
+<div class="table-responsive shadow-sm bg-white rounded">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-dark">
+            <tr>
+                <th>#</th>
+                <th>Участник / Отбор</th>
+                <th>Задача</th>
+                <th>Език</th>
+                <th>Статус</th>
+                <th>Тестове</th>
+                <th>Точки</th>
+                <th>Време</th>
+                <th>Предадено</th>
+                <th class="text-end">Код</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (!Model.Any())
+            {
+                <tr>
+                    <td colspan="10" class="text-center text-muted py-4">Няма намерени предадени решения по избраните филтри.</td>
+                </tr>
+            }
+            @foreach (var item in Model)
+            {
+                string badgeClass = item.Status switch
+                {
+                    SubmissionStatus.Accepted => "bg-success",
+                    SubmissionStatus.WrongAnswer => "bg-warning text-dark",
+                    SubmissionStatus.CompileError => "bg-danger",
+                    SubmissionStatus.RuntimeError => "bg-danger",
+                    _ => "bg-secondary"
+                };
+                <tr>
+                    <td class="text-muted">@item.Id</td>
+                    <td>
+                        <div class="fw-bold">@(string.IsNullOrWhiteSpace(item.StudentName) ? item.StudentEmail : item.StudentName)</div>
+                        <div class="small text-muted">
+                            @(item.TeamName != null ? $"Отбор: {item.TeamName}" : item.StudentEmail)
+                        </div>
+                    </td>
+                    <td>
+                        <div class="fw-bold">@item.ProblemTitle</div>
+                        <div class="small text-muted">@(item.CompetitionTitle ?? "Свободна тренировка")</div>
+                    </td>
+                    <td>
+                        <span class="badge @(item.Language == ProblemLanguage.CSharp ? "bg-primary" : "bg-info text-dark")">
+                            @(item.Language == ProblemLanguage.CSharp ? "C#" : "SQL")
+                        </span>
+                    </td>
+                    <td><span class="badge @badgeClass">@item.Status</span></td>
+                    <td>@item.PassedTests / @item.TotalTests</td>
+                    <td><strong>@item.EarnedPoints</strong> / @item.MaxPoints</td>
+                    <td class="small text-muted">@item.ExecutionTimeMs ms</td>
+                    <td class="small text-muted">@item.SubmittedOn.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                    <td class="text-end">
+                        <a asp-action="SubmissionDetails" asp-route-id="@item.Id" class="btn btn-sm btn-outline-dark">Прегледай код</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
