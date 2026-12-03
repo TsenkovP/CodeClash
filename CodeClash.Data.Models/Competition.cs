@@ -18,6 +18,8 @@ public class Competition
     [Required]
     public DateTime EventDate { get; set; }
 
+    public DateTime? EndDate { get; set; }
+
     [Range(MinTeamMembersCount, MaxTeamMembersCount)]
     public int MaxTeamMembers { get; set; } = 4;
 

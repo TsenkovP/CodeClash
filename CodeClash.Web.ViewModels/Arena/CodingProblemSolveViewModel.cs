@@ -12,6 +12,9 @@ public class CodingProblemSolveViewModel
     public int MaxPoints { get; set; }
     public int TimeLimitMs { get; set; }
     public string? SetupSqlScript { get; set; }
+    public string? CompetitionTitle { get; set; }
+    public DateTime? CompetitionStartUtc { get; set; }
+    public DateTime? CompetitionEndUtc { get; set; }
 
     [Required(ErrorMessage = "Моля, въведете решение.")]
     public string SourceCode { get; set; } = string.Empty;

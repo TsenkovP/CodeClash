@@ -15,8 +15,11 @@ public class CompetitionFormModel
     public string? Description { get; set; }
 
     [Required(ErrorMessage = "Датата на провеждане е задължителна.")]
-    [Display(Name = "Дата на провеждане")]
-    public DateTime EventDate { get; set; } = DateTime.UtcNow.AddDays(7);
+    [Display(Name = "Начало на състезанието")]
+    public DateTime EventDate { get; set; } = DateTime.Now.AddDays(1);
+
+    [Display(Name = "Край на състезанието (по избор, за таймер в Арената)")]
+    public DateTime? EndDate { get; set; }
 
     [Range(MinTeamMembersCount, MaxTeamMembersCount, ErrorMessage = "Броят участници трябва да е между {1} и {2}.")]
     [Display(Name = "Макс. участници в отбор")]

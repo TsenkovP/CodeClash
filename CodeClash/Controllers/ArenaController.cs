@@ -70,9 +70,16 @@ public class ArenaController : Controller
             return RedirectToAction(nameof(Solve), new { id });
         }
 
-        var result = await this.arenaService.EvaluateSubmissionAsync(id, sourceCode, userId);
-        TempData[result.Status == CodeClash.Common.Enums.SubmissionStatus.Accepted ? "SuccessMessage" : "ErrorMessage"] =
-            $"Резултат: {result.Status} ({result.PassedTests}/{result.TotalTests} теста, {result.EarnedPoints} т., {result.ExecutionTimeMs} ms)";
+        try
+        {
+            var result = await this.arenaService.EvaluateSubmissionAsync(id, sourceCode, userId);
+            TempData[result.Status == CodeClash.Common.Enums.SubmissionStatus.Accepted ? "SuccessMessage" : "ErrorMessage"] =
+                $"Резултат: {result.Status} ({result.PassedTests}/{result.TotalTests} теста, {result.EarnedPoints} т., {result.ExecutionTimeMs} ms)";
+        }
+        catch (InvalidOperationException ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
 
         return RedirectToAction(nameof(Solve), new { id });
     }

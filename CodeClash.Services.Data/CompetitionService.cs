@@ -95,6 +95,7 @@ public class CompetitionService : ICompetitionService
             Title = model.Title,
             Description = model.Description,
             EventDate = model.EventDate,
+            EndDate = model.EndDate,
             MaxTeamMembers = model.MaxTeamMembers,
             IsOpenForRegistration = model.IsOpenForRegistration
         };
@@ -115,6 +116,7 @@ public class CompetitionService : ICompetitionService
                 Title = c.Title,
                 Description = c.Description,
                 EventDate = c.EventDate,
+                EndDate = c.EndDate,
                 MaxTeamMembers = c.MaxTeamMembers,
                 IsOpenForRegistration = c.IsOpenForRegistration
             })
@@ -132,6 +134,7 @@ public class CompetitionService : ICompetitionService
         competition.Title = model.Title;
         competition.Description = model.Description;
         competition.EventDate = model.EventDate;
+        competition.EndDate = model.EndDate;
         competition.MaxTeamMembers = model.MaxTeamMembers;
         competition.IsOpenForRegistration = model.IsOpenForRegistration;
 

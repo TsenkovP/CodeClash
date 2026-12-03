@@ -3,6 +3,21 @@
 @{
     ViewData["Title"] = Model.Title;
     string monacoLang = Model.Language == ProblemLanguage.CSharp ? "csharp" : "sql";
+    bool hasTimer = Model.CompetitionStartUtc.HasValue && Model.CompetitionEndUtc.HasValue;
+    string startIso = Model.CompetitionStartUtc?.ToString("yyyy-MM-ddTHH:mm:ssZ") ?? "";
+    string endIso = Model.CompetitionEndUtc?.ToString("yyyy-MM-ddTHH:mm:ssZ") ?? "";
+}
+
+@if (hasTimer)
+{
+    <div id="contest-timer-banner" class="alert alert-info d-flex justify-content-between align-items-center shadow-sm mb-3"
+         data-start="@startIso" data-end="@endIso">
+        <div>
+            <strong>@Model.CompetitionTitle</strong> —
+            <span id="timer-status-label">Зареждане на таймера...</span>
+        </div>
+        <div class="fs-5 fw-bold font-monospace" id="timer-countdown">--:--:--</div>
+    </div>
 }
 
 <div class="row g-4">
@@ -51,7 +66,7 @@
                     <span class="fw-bold">Редактор на код (@monacoLang.ToUpper())</span>
                     @if (User.Identity?.IsAuthenticated == true)
                     {
-                        <button type="submit" class="btn btn-success px-4">Изпрати решение</button>
+                        <button id="submitSolutionBtn" type="submit" class="btn btn-success px-4">Изпрати решение</button>
                     }
                     else
                     {
@@ -112,5 +127,59 @@
                 hiddenInput.value = editor.getValue();
             });
         });
+
+        (function () {
+            const banner = document.getElementById('contest-timer-banner');
+            if (!banner) return;
+
+            const startMs = Date.parse(banner.dataset.start);
+            const endMs = Date.parse(banner.dataset.end);
+            const labelEl = document.getElementById('timer-status-label');
+            const clockEl = document.getElementById('timer-countdown');
+            const submitBtn = document.getElementById('submitSolutionBtn');
+
+            function formatDuration(ms) {
+                const totalSec = Math.max(0, Math.floor(ms / 1000));
+                const hrs = Math.floor(totalSec / 3600);
+                const mins = Math.floor((totalSec % 3600) / 60);
+                const secs = totalSec % 60;
+                return [hrs, mins, secs].map(v => String(v).padStart(2, '0')).join(':');
+            }
+
+            function updateTimer() {
+                const now = Date.now();
+                if (now < startMs) {
+                    banner.className = 'alert alert-warning d-flex justify-content-between align-items-center shadow-sm mb-3';
+                    labelEl.textContent = 'До старта на рунда остават:';
+                    clockEl.textContent = formatDuration(startMs - now);
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.textContent = 'Изчакване на старта...';
+                    }
+                } else if (now <= endMs) {
+                    const remaining = endMs - now;
+                    const isUrgent = remaining <= 5 * 60 * 1000;
+                    banner.className = `alert ${isUrgent ? 'alert-danger' : 'alert-info'} d-flex justify-content-between align-items-center shadow-sm mb-3`;
+                    labelEl.textContent = 'Оставащо време до края на рунда:';
+                    clockEl.textContent = formatDuration(remaining);
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = 'Изпрати решение';
+                    }
+                } else {
+                    banner.className = 'alert alert-secondary d-flex justify-content-between align-items-center shadow-sm mb-3';
+                    labelEl.textContent = 'Времето изтече! Изпращането на решения е заключено.';
+                    clockEl.textContent = '00:00:00';
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.className = 'btn btn-secondary px-4';
+                        submitBtn.textContent = 'Рундът приключи';
+                    }
+                }
+            }
+
+            updateTimer();
+            setInterval(updateTimer, 1000);
+        })();
     </script>
 }

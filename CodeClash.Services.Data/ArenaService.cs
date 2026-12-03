@@ -85,10 +85,23 @@ public class ArenaService : IArenaService
         });
     }
 
+    private static TimeZoneInfo GetSofiaTimeZone()
+    {
+        try { return TimeZoneInfo.FindSystemTimeZoneById("Europe/Sofia"); }
+        catch { return TimeZoneInfo.FindSystemTimeZoneById("FLE Standard Time"); }
+    }
+
+    private static DateTime ToSofiaUtc(DateTime localSofiaTime)
+    {
+        var unspecified = DateTime.SpecifyKind(localSofiaTime, DateTimeKind.Unspecified);
+        return TimeZoneInfo.ConvertTimeToUtc(unspecified, GetSofiaTimeZone());
+    }
+
     public async Task<CodingProblemSolveViewModel?> GetProblemForSolveAsync(int id, string? userId)
     {
         var problem = await this.dbContext.CodingProblems
             .AsNoTracking()
+            .Include(p => p.Competition)
             .Include(p => p.TestCases)
             .FirstOrDefaultAsync(p => p.Id == id);
 
@@ -128,6 +141,9 @@ public class ArenaService : IArenaService
             MaxPoints = problem.MaxPoints,
             TimeLimitMs = problem.TimeLimitMs,
             SetupSqlScript = problem.SetupSqlScript,
+            CompetitionTitle = problem.Competition?.Title,
+            CompetitionStartUtc = problem.Competition?.EndDate != null ? ToSofiaUtc(problem.Competition.EventDate) : null,
+            CompetitionEndUtc = problem.Competition?.EndDate != null ? ToSofiaUtc(problem.Competition.EndDate.Value) : null,
             SourceCode = problem.StarterCode,
             SampleTests = problem.TestCases
                 .Where(t => t.IsSample)
@@ -179,9 +195,27 @@ public class ArenaService : IArenaService
     public async Task<CodeSubmissionHistoryViewModel> EvaluateSubmissionAsync(int problemId, string sourceCode, string userId)
     {
         var problem = await this.dbContext.CodingProblems
+            .Include(p => p.Competition)
             .Include(p => p.TestCases)
             .FirstOrDefaultAsync(p => p.Id == problemId)
             ?? throw new InvalidOperationException("Задачата не е намерена.");
+
+        if (problem.Competition?.EndDate != null)
+        {
+            DateTime nowUtc = DateTime.UtcNow;
+            DateTime startUtc = ToSofiaUtc(problem.Competition.EventDate);
+            DateTime endUtc = ToSofiaUtc(problem.Competition.EndDate.Value);
+
+            if (nowUtc < startUtc)
+            {
+                throw new InvalidOperationException("Състезанието все още не е започнало.");
+            }
+
+            if (nowUtc > endUtc)
+            {
+                throw new InvalidOperationException("Времето за състезанието изтече. Изпращането на решения е заключено.");
+            }
+        }
 
         var tests = problem.TestCases.OrderBy(t => t.Id).ToList();
         var submission = new CodeSubmission
