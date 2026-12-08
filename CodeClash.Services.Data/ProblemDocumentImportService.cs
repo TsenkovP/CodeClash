@@ -36,20 +36,17 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
     {
         if (string.IsNullOrEmpty(text)) return string.Empty;
 
-        // 1. Нормализиране на Unicode (NFKC превръща математическите курсивни символи 𝑎, 𝑏, 𝑐 в нормални a, b, c)
         string cleaned = text.Normalize(NormalizationForm.FormKC);
 
         var sb = new StringBuilder(cleaned.Length);
         foreach (char ch in cleaned)
         {
-            // Замяна на Private Use Area (U+E000..U+F8FF) и специални булети (❏, ▪, ▫, Ο) с нормален булет
             if ((ch >= '\uE000' && ch <= '\uF8FF') || ch == '\u274F' || ch == '\u2750' || ch == '\u25A1' || ch == '\u25AA' || ch == '\u25AB')
             {
                 sb.Append("• ");
             }
             else if (ch == '\uFFFD' || (char.IsControl(ch) && ch != '\n' && ch != '\r' && ch != '\t'))
             {
-                // Пропускаме невалидни/контролни символи
             }
             else
             {
@@ -58,8 +55,6 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
         }
 
         cleaned = sb.ToString();
-
-        // 2. Почистване на артефакти от формули в PDF (!"#, висящи редове само от $ или •)
         cleaned = cleaned.Replace("!\"#", "");
         cleaned = Regex.Replace(cleaned, @"(?:\$\s*){2,}", "");
         cleaned = Regex.Replace(cleaned, @"^\s*[•\$❏]+\s*$", "", RegexOptions.Multiline);
@@ -91,38 +86,63 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
                 continue;
             }
 
-            // Групираме думите по редове чрез Y-координатата (отгоре надолу)
             var sortedWords = words
                 .OrderByDescending(w => Math.Round(w.BoundingBox.Bottom / 4.0))
                 .ThenBy(w => w.BoundingBox.Left)
                 .ToList();
 
             double? currentY = null;
-            var lineWords = new List<string>();
+            var lineWords = new List<UglyToad.PdfPig.Content.Word>();
 
             foreach (var word in sortedWords)
             {
                 double y = word.BoundingBox.Bottom;
                 if (currentY == null || Math.Abs(y - currentY.Value) <= 4.5)
                 {
-                    lineWords.Add(word.Text);
+                    lineWords.Add(word);
                     currentY ??= y;
                 }
                 else
                 {
-                    sb.AppendLine(string.Join(" ", lineWords));
+                    sb.AppendLine(JoinPdfLineWords(lineWords));
                     lineWords.Clear();
-                    lineWords.Add(word.Text);
+                    lineWords.Add(word);
                     currentY = y;
                 }
             }
 
             if (lineWords.Any())
             {
-                sb.AppendLine(string.Join(" ", lineWords));
+                sb.AppendLine(JoinPdfLineWords(lineWords));
             }
 
             sb.AppendLine();
+        }
+
+        return sb.ToString();
+    }
+
+    private static string JoinPdfLineWords(List<UglyToad.PdfPig.Content.Word> lineWords)
+    {
+        if (lineWords.Count == 0) return string.Empty;
+        var ordered = lineWords.OrderBy(w => w.BoundingBox.Left).ToList();
+        var sb = new StringBuilder(ordered[0].Text);
+
+        for (int i = 1; i < ordered.Count; i++)
+        {
+            double gap = ordered[i].BoundingBox.Left - ordered[i - 1].BoundingBox.Right;
+            double avgCharWidth = Math.Max(4.0, ordered[i - 1].BoundingBox.Width / Math.Max(1, ordered[i - 1].Text.Length));
+
+            // Ако разстоянието между думите е голямо (колона в таблица), слагаме разделител " | "
+            if (gap > avgCharWidth * 2.4)
+            {
+                sb.Append(" | ");
+            }
+            else
+            {
+                sb.Append(' ');
+            }
+            sb.Append(ordered[i].Text);
         }
 
         return sb.ToString();
@@ -155,7 +175,6 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
 
                 if (isSectionPart)
                 {
-                    // Маркираме основните раздели (напр. Part I - Queries for SoftUni Database)
                     sb.AppendLine($"[SECTION] {text}");
                 }
                 else if (!string.IsNullOrEmpty(styleId) &&
@@ -163,7 +182,6 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
                           styleId.StartsWith("Title", StringComparison.OrdinalIgnoreCase) ||
                           styleId.Contains("Заглавие", StringComparison.OrdinalIgnoreCase)))
                 {
-                    // В Word документи със заглавия на задачи (Heading 1/2/3) ги маркираме като отделна задача
                     sb.AppendLine($"### Задача: {text.TrimStart('*', ' ')}");
                 }
                 else
@@ -194,7 +212,6 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
     {
         string normalized = rawText.Replace("\r\n", "\n").Replace("\r", "\n");
 
-        // Ако в текста има слепени "1. Задача ..." или "2. Задача ..." по средата на ред, ги пренасяме на нов ред
         normalized = Regex.Replace(
             normalized,
             @"(?<!\n)\s+(\d+\.\s*Задача\s*[„""'«]?[^\n""'»]{2,80}[""'»]?)",
@@ -203,29 +220,50 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
 
         var lines = normalized.Split('\n');
 
-        // Разпознава:
-        // 1) "Задача 1: Заглавие" / "### Задача: Заглавие" / "Problem 2 - Title"
-        // 2) "1. Задача „Книга“" / "2. Задача: Домашен любимец" / "3. Задача Банкова сметка"
         var taskHeaderRegex = new Regex(
             @"^\s*(?:#+\s*)?(?:(?:Задача|Problem)\s*(?:\d+\s*)?[:.\-]\s*(?<t1>.+)|(?<num>\d+)\.\s*Задача\s*[:.\-]?\s*(?<t2>.+))$",
+            RegexOptions.IgnoreCase);
+
+        var nonProblemHeaderRegex = new Regex(
+            @"^\s*(?:#+\s*)?(?:Solution|Решение|Summary|Table\s+of\s+Contents|License)\s*[:.\-]?",
             RegexOptions.IgnoreCase);
 
         var blocks = new List<(string Title, List<string> Lines, bool IsExplicitTask)>();
         List<string>? currentLines = null;
         string currentTitle = fallbackTitle;
         bool currentIsExplicit = false;
+        bool ignoringSolutionSlide = false;
 
         foreach (var line in lines)
         {
+            string trimmed = line.Trim();
+
             if (line.StartsWith("[SECTION] "))
             {
-                // Пропускаме заглавията на части ("Part I – Queries for SoftUni Database"), за да не влизат в предната задача
+                continue;
+            }
+
+            // Пропускаме водни знаци и системни редове от презентации
+            if (Regex.IsMatch(trimmed, @"^(Software\s*University|SoftUni|https?://judge\.softuni\.org/\S+|Check your solution here:.*|\d{1,2})$", RegexOptions.IgnoreCase))
+            {
+                continue;
+            }
+
+            if (nonProblemHeaderRegex.IsMatch(trimmed))
+            {
+                if (currentLines != null && currentLines.Any(l => !string.IsNullOrWhiteSpace(l)))
+                {
+                    blocks.Add((currentTitle, currentLines, currentIsExplicit));
+                    currentLines = null;
+                }
+                ignoringSolutionSlide = true;
                 continue;
             }
 
             var m = taskHeaderRegex.Match(line);
             if (m.Success)
             {
+                ignoringSolutionSlide = false;
                 if (currentLines != null && currentLines.Any(l => !string.IsNullOrWhiteSpace(l)))
                 {
                     blocks.Add((currentTitle, currentLines, currentIsExplicit));
@@ -237,7 +275,7 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
                 currentLines = new List<string>();
                 currentIsExplicit = true;
             }
-            else
+            else if (!ignoringSolutionSlide)
             {
                 currentLines ??= new List<string>();
                 currentLines.Add(line);
@@ -249,7 +287,6 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
             blocks.Add((currentTitle, currentLines, currentIsExplicit));
         }
 
-        // Ако има разпознати ясни задачи (IsExplicitTask == true), премахваме уводния блок преди Задача 1 (напр. "Препоръки към учениците")
         if (blocks.Count > 1 && !blocks[0].IsExplicitTask)
         {
             blocks.RemoveAt(0);
@@ -272,7 +309,7 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
         };
 
         var sectionRegex = new Regex(
-            @"^\s*(?:#+\s*)?(?<key>Език|Language|Точки|Points|Условие|Description|Начален код|Starter\s*Code|SQL\s*скрипт|Setup\s*SQL|Примерен\s*вход|Sample\s*Input|Вход|Input|Примерен\s*изход|Очакван\s*изход|Sample\s*Output|Изход|Output|Скрит\s*вход|Hidden\s*Input|Скрит\s*изход|Hidden\s*Output|Example\s*Output|Example)\s*:?\s*(?<val>.*)$",
+            @"^\s*(?:#+\s*)?(?<key>Език|Language|Точки|Points|Условие|Description|Начален код|Starter\s*Code|SQL\s*скрипт|Setup\s*SQL|Примерен\s*вход|Sample\s*Input|Вход|Input|Примерен\s*изход|Очакван\s*изход|Sample\s*Output|Изход|Output|Example\s*Output|Example|Пример|Скрит\s*вход|Hidden\s*Input|Скрит\s*изход|Hidden\s*Output)\s*:?\s*(?<val>.*)$",
             RegexOptions.IgnoreCase);
 
         string activeSection = "description";
@@ -288,16 +325,32 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
         };
 
         bool hasExplicitLanguage = false;
-        bool isSoftUniExampleTable = false;
-        int exampleRowIndex = 0;
+        bool isExampleTableMode = false;
+        int exampleTableLineCount = 0;
 
         foreach (var rawLine in lines)
         {
             string trimmed = rawLine.Trim();
-            var match = sectionRegex.Match(rawLine);
+            if (string.IsNullOrWhiteSpace(trimmed))
+            {
+                if (!isExampleTableMode)
+                {
+                    buffers[activeSection].AppendLine();
+                }
+                continue;
+            }
 
-            // За да не задействаме секция върху изречение от типа "Вход: програмата чете...", изискваме двоеточие освен за самостоятелен ред "Example" / "Output"
-            bool isStandaloneExampleHeader = Regex.IsMatch(trimmed, @"^(Example|Example\s+Output|Output)$", RegexOptions.IgnoreCase);
+            var match = sectionRegex.Match(rawLine);
+            bool isStandaloneExampleHeader = Regex.IsMatch(
+                trimmed,
+                @"^(Example|Example\s+Output|Output|Пример|Примерен\s+изход|Очакван\s+изход)$",
+                RegexOptions.IgnoreCase);
+
+            // Разпознаваме и въвеждащи фрази в презентации на SoftUni преди примерната таблица
+            bool isImplicitTableIntro = Regex.IsMatch(
+                trimmed,
+                @"(exact\s+format.*shown\s+below|follow\s+the\s+specified\s+format)",
+                RegexOptions.IgnoreCase);
 
             if (match.Success && (rawLine.Contains(':') || isStandaloneExampleHeader))
             {
@@ -323,11 +376,15 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
                     continue;
                 }
 
-                if (key is "example" or "example output")
+                if (key is "example" or "example output" or "пример")
                 {
                     activeSection = "sampleOut";
-                    isSoftUniExampleTable = true;
-                    exampleRowIndex = 0;
+                    isExampleTableMode = true;
+                    exampleTableLineCount = 0;
+                    if (!string.IsNullOrEmpty(inlineVal))
+                    {
+                        buffers["sampleOut"].AppendLine(NormalizeExampleTableRow(inlineVal));
+                    }
                     continue;
                 }
 
@@ -343,33 +400,63 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
                     _ => activeSection
                 };
 
-                isSoftUniExampleTable = false;
+                isExampleTableMode = false;
                 if (!string.IsNullOrEmpty(inlineVal))
                 {
                     buffers[activeSection].AppendLine(inlineVal);
                 }
+                continue;
+            }
+
+            // Ако в слайда има фраза "The exact format ... is shown below" или табличен ред с колони (" | "), превключваме към очакван изход
+            if (activeSection == "description" && isImplicitTableIntro)
+            {
+                buffers["description"].AppendLine(rawLine);
+                activeSection = "sampleOut";
+                isExampleTableMode = true;
+                exampleTableLineCount = 0;
+                continue;
+            }
+
+            // Автоматично засичане на таблица с резултат в SoftUni PDF (ред с "|" или номериран ред "1 | ..." / заглавен ред на колони)
+            if (activeSection == "description" && !trimmed.StartsWith("•") &&
+                (trimmed.Contains(" | ") || Regex.IsMatch(trimmed, @"^1\s+\S+")))
+            {
+                activeSection = "sampleOut";
+                isExampleTableMode = true;
+                exampleTableLineCount = 0;
+            }
+
+            if (activeSection == "sampleOut" && isExampleTableMode)
+            {
+                // Ако след таблицата следва ново условие с булет (напр. "• Order them by EmployeeID"), го връщаме в Description
+                if (trimmed.StartsWith("•") || Regex.IsMatch(trimmed, @"^(Order|Sort|Hint)\b", RegexOptions.IgnoreCase))
+                {
+                    buffers["description"].AppendLine(rawLine);
+                    continue;
+                }
+
+                if (trimmed.StartsWith("…") || trimmed.StartsWith("..."))
+                {
+                    continue;
+                }
+
+                // Първият ред на таблицата в SoftUni обикновено е заглавието на колоните (напр. "FirstName | LastName | Town") — пропускаме го, ако не започва с цифра
+                if (exampleTableLineCount == 0 && !char.IsDigit(trimmed[0]))
+                {
+                    exampleTableLineCount++;
+                    continue;
+                }
+
+                exampleTableLineCount++;
+                string cleanedRow = NormalizeExampleTableRow(trimmed);
+                if (!string.IsNullOrWhiteSpace(cleanedRow))
+                {
+                    buffers["sampleOut"].AppendLine(cleanedRow);
+                }
             }
             else
             {
-                if (activeSection == "sampleOut" && isSoftUniExampleTable)
-                {
-                    if (string.IsNullOrWhiteSpace(trimmed))
-                    {
-                        continue;
-                    }
-                    // Пропускаме заглавния ред на таблицата (първия ред след Example) и редовете с многоточие "…"
-                    if (exampleRowIndex == 0)
-                    {
-                        exampleRowIndex++;
-                        continue;
-                    }
-                    exampleRowIndex++;
-                    if (trimmed.StartsWith("…") || trimmed.StartsWith("..."))
-                    {
-                        continue;
-                    }
-                }
-
                 buffers[activeSection].AppendLine(rawLine);
             }
         }
@@ -387,9 +474,8 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
             item.Description = string.Join(Environment.NewLine, lines).Trim();
         }
 
-        // Автоматично разпознаване на SQL задачи, ако не е указан език изрично
         if (!hasExplicitLanguage &&
-            Regex.IsMatch(item.Description, @"\b(SQL\s+query|Create\s+a\s+query|Write\s+a\s+query|SELECT\s+|JOIN\s+|CREATE\s+TABLE|CREATE\s+VIEW|база\s+данни|SQL\s+заявка)\b", RegexOptions.IgnoreCase))
+            Regex.IsMatch(item.Description, @"\b(SQL\s+query|Create\s+a\s+query|Write\s+a\s+query|SELECT\s+|JOIN\s+|CREATE\s+TABLE|CREATE\s+VIEW|SoftUni\s+database|база\s+данни|SQL\s+заявка)\b", RegexOptions.IgnoreCase))
         {
             item.Language = ProblemLanguage.Sql;
         }
@@ -400,6 +486,15 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
         }
 
         return item;
+    }
+
+    private static string NormalizeExampleTableRow(string row)
+    {
+        // Премахва водещия номер на ред от таблиците в презентациите на SoftUni (напр. "1 | 268 | Stephen | Jiang | Sales" -> "268 | Stephen | Jiang | Sales")
+        string cleaned = Regex.Replace(row.Trim(), @"^\d+\s*\|\s*", "");
+        // Нормализира интервалите около разделителя "|"
+        var parts = cleaned.Split('|').Select(p => p.Trim()).Where(p => p.Length > 0);
+        return string.Join(" | ", parts);
     }
 
     private static string? NullIfWhiteSpace(string value)
