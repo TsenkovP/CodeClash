@@ -86,4 +86,21 @@ public class SmartTestServiceTests
         Assert.That(fetched!.Questions.Count, Is.EqualTo(2));
         Assert.That(fetched.MaxPoints, Is.EqualTo(10));
     }
+
+    [Test]
+    public async Task ParseTestFromDocumentAsync_DocxTemplate_ShouldExtractQuestionsAndAnswerKey()
+    {
+        byte[] docxBytes = this.service.GenerateSampleTestDocxTemplate();
+        using var ms = new MemoryStream(docxBytes);
+
+        var parsed = await this.service.ParseTestFromDocumentAsync(ms, "test_oop_csharp_11klas.docx");
+
+        Assert.That(parsed.DurationMinutes, Is.EqualTo(25));
+        Assert.That(parsed.Questions.Count, Is.EqualTo(2));
+        Assert.That(parsed.Questions[0].Type, Is.EqualTo(SmartQuestionType.SingleChoice));
+        Assert.That(parsed.Questions[0].OptionB, Is.EqualTo("int"));
+        Assert.That(parsed.Questions[0].CorrectOptionIndex, Is.EqualTo(1));
+        Assert.That(parsed.Questions[1].Type, Is.EqualTo(SmartQuestionType.OpenAnswer));
+        Assert.That(parsed.Questions[1].ExpectedOpenAnswer, Does.Contain("arr.Sum()"));
+    }
 }

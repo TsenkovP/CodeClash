@@ -11,4 +11,6 @@ public interface ISmartTestService
     IEnumerable<SmartTestResultViewModel> GetRecentResults(int count = 20);
     int CreateTest(SmartTestCreateViewModel model);
     bool DeleteTest(int testId);
+    Task<SmartTestCreateViewModel> ParseTestFromDocumentAsync(Stream stream, string fileName);
+    byte[] GenerateSampleTestDocxTemplate();
 }

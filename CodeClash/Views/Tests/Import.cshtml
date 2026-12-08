@@ -1,0 +1,27 @@
+@{
+    ViewData["Title"] = "Импорт на тест от документ";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Импорт на тест от Word (.docx) или PDF (.pdf)</h2>
+        <p class="text-muted mb-0">Качете готов тест с въпроси с избираем отговор (А, Б, В, Г), отворени въпроси и ключ с верните отговори</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="DownloadSampleTemplate" class="btn btn-outline-primary">Изтегли примерен .docx шаблон</a>
+        <a asp-action="Index" class="btn btn-outline-secondary">← Назад</a>
+    </div>
+</div>
+
+<div class="card bg-white p-4 mb-4">
+    <form asp-action="Import" method="post" enctype="multipart/form-data">
+        <div class="mb-3">
+            <label for="documentFile" class="form-label fw-semibold">Изберете файл с тест (.docx, .pdf, .txt)</label>
+            <input type="file" id="documentFile" name="documentFile" accept=".docx,.pdf,.txt" class="form-control form-control-lg" required />
+            <div class="form-text mt-2">
+                Системата автоматично разпознава заглавието, времето за работа, въпросите с варианти <strong>А), Б), В), Г)</strong>, въпросите с отворен отговор, както и таблицата/секцията <strong>„КЛЮЧ С ВЕРНИТЕ ОТГОВОРИ“</strong>.
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg px-4">Разпознай въпросите и прегледай →</button>
+    </form>
+</div>

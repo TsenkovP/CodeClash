@@ -1,6 +1,12 @@
 using System.Collections.Concurrent;
+using System.Text;
+using System.Text.RegularExpressions;
 using CodeClash.Services.Data.Interfaces;
 using CodeClash.Web.ViewModels.SmartTest;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
+using UglyToad.PdfPig;
 
 namespace CodeClash.Services.Data;
 
@@ -354,6 +360,326 @@ public class SmartTestService : ISmartTestService
         return TestsStore.TryRemove(testId, out _);
     }
 
+    public async Task<SmartTestCreateViewModel> ParseTestFromDocumentAsync(Stream stream, string fileName)
+    {
+        string ext = Path.GetExtension(fileName).ToLowerInvariant();
+        string rawText = ext switch
+        {
+            ".pdf" => ExtractTextFromPdf(stream),
+            ".docx" => ExtractTextFromDocx(stream),
+            _ => await ExtractTextFromPlainAsync(stream)
+        };
+
+        return ParseSmartTestText(rawText, Path.GetFileNameWithoutExtension(fileName));
+    }
+
+    public byte[] GenerateSampleTestDocxTemplate()
+    {
+        using var ms = new MemoryStream();
+        using (var doc = WordprocessingDocument.Create(ms, WordprocessingDocumentType.Document, true))
+        {
+            var mainPart = doc.AddMainDocumentPart();
+            mainPart.Document = new Document();
+            var body = mainPart.Document.AppendChild(new Body());
+
+            void AddLine(string text, bool bold = false)
+            {
+                var p = new Paragraph();
+                var r = new Run();
+                if (bold) r.RunProperties = new RunProperties(new Bold());
+                r.Append(new Text(text));
+                p.Append(r);
+                body.Append(p);
+            }
+
+            AddLine("ТЕСТ: ОСНОВИ НА ПРОГРАМИРАНЕТО (C#)", true);
+            AddLine("Време за работа: 25 минути");
+            AddLine("1. Кой тип данни в C# съхранява цели числа?");
+            AddLine("[ ] А) string");
+            AddLine("[ ] Б) int");
+            AddLine("[ ] В) double");
+            AddLine("[ ] Г) bool");
+            AddLine("2. Напишете цикъл или LINQ израз, който сумира числата в масив arr (отворен отговор).");
+            AddLine("Отговор: arr.Sum()");
+            AddLine("");
+            AddLine("КЛЮЧ С ВЕРНИТЕ ОТГОВОРИ", true);
+            AddLine("1 | Б | Тип int се използва за цели числа.");
+            AddLine("2 | arr.Sum() | Използва се методът Sum().");
+
+            mainPart.Document.Save();
+        }
+        return ms.ToArray();
+    }
+
+    private static string ExtractTextFromPdf(Stream stream)
+    {
+        using var ms = new MemoryStream();
+        stream.CopyTo(ms);
+        ms.Position = 0;
+
+        var sb = new StringBuilder();
+        using var pdf = PdfDocument.Open(ms);
+        foreach (var page in pdf.GetPages())
+        {
+            sb.AppendLine(page.Text);
+            sb.AppendLine();
+        }
+        return sb.ToString();
+    }
+
+    private static string ExtractTextFromDocx(Stream stream)
+    {
+        using var ms = new MemoryStream();
+        stream.CopyTo(ms);
+        ms.Position = 0;
+
+        var sb = new StringBuilder();
+        using var doc = WordprocessingDocument.Open(ms, false);
+        var body = doc.MainDocumentPart?.Document?.Body;
+        if (body != null)
+        {
+            foreach (var elem in body.ChildElements)
+            {
+                if (elem is Paragraph p)
+                {
+                    sb.AppendLine(p.InnerText);
+                }
+                else if (elem is Table tbl)
+                {
+                    foreach (var row in tbl.Elements<TableRow>())
+                    {
+                        var cells = row.Elements<TableCell>().Select(c => c.InnerText.Trim());
+                        sb.AppendLine(string.Join(" | ", cells));
+                    }
+                }
+            }
+        }
+        return sb.ToString();
+    }
+
+    private static async Task<string> ExtractTextFromPlainAsync(Stream stream)
+    {
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true);
+        return await reader.ReadToEndAsync();
+    }
+
+    private static SmartTestCreateViewModel ParseSmartTestText(string rawText, string fallbackTitle)
+    {
+        string normalized = rawText.Replace("\r\n", "\n").Replace("\r", "\n");
+
+        // 1. Извличане на заглавие и време за работа
+        string title = $"SmartTest: {fallbackTitle}";
+        var titleMatch = Regex.Match(normalized, @"(?m)^(?:ТЕСТ|TEST)\s*:\s*(.+)$", RegexOptions.IgnoreCase);
+        if (titleMatch.Success)
+        {
+            title = titleMatch.Groups[1].Value.Trim();
+        }
+
+        int duration = 30;
+        var timeMatch = Regex.Match(normalized, @"Време за работа\s*:\s*(\d+)", RegexOptions.IgnoreCase);
+        if (timeMatch.Success && int.TryParse(timeMatch.Groups[1].Value, out int parsedMinutes))
+        {
+            duration = Math.Clamp(parsedMinutes, 5, 180);
+        }
+
+        // 2. Разделяне на тялото с въпроси от "ЛИСТ ЗА ОТГОВОРИ" / "ПРИЛОЖЕНИЕ ЗА УЧИТЕЛЯ: КЛЮЧ"
+        string questionsPart = normalized;
+        string answerKeyPart = string.Empty;
+
+        var keySplitMatch = Regex.Match(normalized, @"(?i)(?:ПРИЛОЖЕНИЕ ЗА УЧИТЕЛЯ|КЛЮЧ С ВЕРНИТЕ ОТГОВОРИ|ОТГОВОРИ И КРИТЕРИИ)");
+        if (keySplitMatch.Success)
+        {
+            questionsPart = normalized[..keySplitMatch.Index];
+            answerKeyPart = normalized[keySplitMatch.Index..];
+        }
+
+        var sheetMatch = Regex.Match(questionsPart, @"(?i)ЛИСТ ЗА ОТГОВОРИ НА УЧЕНИКА");
+        if (sheetMatch.Success)
+        {
+            questionsPart = questionsPart[..sheetMatch.Index];
+        }
+
+        // Почистване на колонтитули от PDF страници
+        questionsPart = Regex.Replace(questionsPart, @"(?m)^Страница\s+\d+\s+от\s+\d+\s*$", "");
+        questionsPart = Regex.Replace(questionsPart, @"(?m)^Учебна програма по Информатика.*$", "");
+        questionsPart = Regex.Replace(questionsPart, @"(?m)^ИНФОРМАТИКА\s+\d+\.\s*КЛАС\s+ТЕСТ:.*$", "");
+
+        // 3. Извличане на ключа с верните отговори (Номер -> (буква/отговор, обосновка))
+        var answerKey = ParseAnswerKey(answerKeyPart);
+
+        // 4. Разделяне на въпросите по номерация: "1. ...", "2. ..."
+        var qMatches = Regex.Matches(questionsPart, @"(?m)^\s*(\d{1,2})\.\s+(.+)$");
+        var questions = new List<SmartQuestionCreateInputModel>();
+
+        for (int i = 0; i < qMatches.Count; i++)
+        {
+            int qNum = int.Parse(qMatches[i].Groups[1].Value);
+            int startIdx = qMatches[i].Index + qMatches[i].Groups[1].Length + 2;
+            int endIdx = (i + 1 < qMatches.Count) ? qMatches[i + 1].Index : questionsPart.Length;
+            string block = questionsPart[startIdx..endIdx].Trim();
+
+            var parsedQ = ParseSingleQuestionBlock(qNum, block, answerKey);
+            if (parsedQ != null)
+            {
+                questions.Add(parsedQ);
+            }
+        }
+
+        return new SmartTestCreateViewModel
+        {
+            Title = title,
+            Subject = "Информатика и ИТ",
+            Description = $"Автоматично импортиран тест от документ ({questions.Count} въпроса).",
+            DurationMinutes = duration,
+            Questions = questions
+        };
+    }
+
+    private static Dictionary<int, (string Answer, string Explanation)> ParseAnswerKey(string keySection)
+    {
+        var map = new Dictionary<int, (string, string)>();
+        if (string.IsNullOrWhiteSpace(keySection))
+        {
+            return map;
+        }
+
+        // Поддържа табличен формат от Word/PDF: "1 | В | Тема | Обосновка" или "1 В Обосновка"
+        var lines = keySection.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i].Trim();
+
+            // Вариант А: На един ред "1 | В | Тема | Обосновка" или "1 В Тема..."
+            var m = Regex.Match(line, @"^(\d{1,2})\s*(?:\|\s*)?([АБВГABCΓ]|[^\s|]+)\s*(?:\|\s*(.*))?$");
+            if (m.Success && int.TryParse(m.Groups[1].Value, out int num) && num >= 1 && num <= 100)
+            {
+                string ans = m.Groups[2].Value.Trim();
+                string rest = m.Groups[3].Value.Trim();
+                map[num] = (ans, rest);
+                continue;
+            }
+
+            // Вариант Б (често при PDF извличане на таблица): номерът е сам на ред "1", на следващия ред е "| В" или "В"
+            if (int.TryParse(line, out int loneNum) && loneNum >= 1 && loneNum <= 100 && i + 1 < lines.Length)
+            {
+                string nextLine = lines[i + 1].Trim().TrimStart('|').Trim();
+                if (nextLine.Length > 0)
+                {
+                    string ansToken = nextLine.Split(new[] { ' ', '|' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
+                    string expl = (i + 3 < lines.Length) ? lines[i + 3].Trim().TrimStart('|').Trim() : string.Empty;
+                    if (!string.IsNullOrWhiteSpace(ansToken))
+                    {
+                        map[loneNum] = (ansToken, expl);
+                    }
+                }
+            }
+        }
+
+        return map;
+    }
+
+    private static SmartQuestionCreateInputModel? ParseSingleQuestionBlock(
+        int qNum,
+        string block,
+        Dictionary<int, (string Answer, string Explanation)> answerKey)
+    {
+        // Намираме маркерите за варианти А), Б), В), Г) (включително латински A), B), C), Γ) или счупен символ като " ) myCar.Drive(100);")
+        string cleaned = Regex.Replace(block, @"\[\s*\]", " ");
+        cleaned = Regex.Replace(cleaned, @"(?m)^\s*\[\s*$", " ");
+        cleaned = Regex.Replace(cleaned, @"(?m)^\s*\]\s*$", " ");
+
+        // Нормализираме случай от PDF като "[ ] \n ) myCar.Drive(100);" -> "Г) myCar.Drive(100);"
+        cleaned = Regex.Replace(cleaned, @"(?m)^\s*\)\s+", "Г) ");
+
+        var optRegex = new Regex(@"(?:^|\n|\s)([АБВГABCΓ])\)\s*", RegexOptions.Multiline);
+        var optMatches = optRegex.Matches(cleaned);
+
+        answerKey.TryGetValue(qNum, out var keyEntry);
+
+        if (optMatches.Count >= 2)
+        {
+            string questionText = Regex.Replace(cleaned[..optMatches[0].Index].Trim(), @"\s+", " ");
+            var options = new List<string> { "", "", "", "" };
+
+            for (int i = 0; i < optMatches.Count; i++)
+            {
+                char letter = char.ToUpperInvariant(optMatches[i].Groups[1].Value[0]);
+                int optIdx = MapLetterToOptionIndex(letter, i);
+
+                int valStart = optMatches[i].Index + optMatches[i].Length;
+                int valEnd = (i + 1 < optMatches.Count) ? optMatches[i + 1].Index : cleaned.Length;
+                string optText = Regex.Replace(cleaned[valStart..valEnd].Trim(), @"\s+", " ");
+
+                if (optIdx >= 0 && optIdx < 4)
+                {
+                    options[optIdx] = optText;
+                }
+            }
+
+            int correctIdx = 0;
+            if (!string.IsNullOrWhiteSpace(keyEntry.Answer))
+            {
+                char ansChar = char.ToUpperInvariant(keyEntry.Answer.Trim()[0]);
+                int mapped = MapLetterToOptionIndex(ansChar, -1);
+                if (mapped >= 0 && mapped < 4)
+                {
+                    correctIdx = mapped;
+                }
+            }
+
+            return new SmartQuestionCreateInputModel
+            {
+                Text = questionText,
+                Type = SmartQuestionType.SingleChoice,
+                Points = 1,
+                OptionA = options[0],
+                OptionB = options[1],
+                OptionC = options[2],
+                OptionD = options[3],
+                CorrectOptionIndex = correctIdx,
+                Explanation = keyEntry.Explanation
+            };
+        }
+
+        // Ако няма варианти A/B/C/D -> въпрос с отворен отговор
+        string openText = cleaned;
+        string expectedOpen = keyEntry.Answer ?? string.Empty;
+
+        var inlineAnsMatch = Regex.Match(cleaned, @"(?im)^(?:Отговор|Еталон|Answer)\s*:\s*(.+)$");
+        if (inlineAnsMatch.Success)
+        {
+            expectedOpen = inlineAnsMatch.Groups[1].Value.Trim();
+            openText = cleaned[..inlineAnsMatch.Index].Trim();
+        }
+
+        openText = Regex.Replace(openText, @"\s+", " ").Trim();
+        if (string.IsNullOrWhiteSpace(openText))
+        {
+            return null;
+        }
+
+        return new SmartQuestionCreateInputModel
+        {
+            Text = openText,
+            Type = SmartQuestionType.OpenAnswer,
+            Points = 5,
+            ExpectedOpenAnswer = expectedOpen,
+            Explanation = keyEntry.Explanation
+        };
+    }
+
+    private static int MapLetterToOptionIndex(char letter, int fallback)
+    {
+        return letter switch
+        {
+            'А' or 'A' => 0,
+            'Б' or 'B' => 1,
+            'В' or 'C' => 2,
+            'Г' or 'D' or 'Γ' => 3,
+            _ => fallback
+        };
+    }
+
     private static int EvaluateOpenAnswer(string userAnswer, string expectedAnswer, int maxPoints)
     {
         if (string.IsNullOrWhiteSpace(userAnswer) || string.IsNullOrWhiteSpace(expectedAnswer))
@@ -390,14 +716,8 @@ public class SmartTestService : ISmartTestService
         int matched = keywords.Count(k => lowerUser.Contains(k));
         double ratio = (double)matched / keywords.Count;
 
-        if (ratio >= 0.70)
-        {
-            return maxPoints;
-        }
-        if (ratio >= 0.40)
-        {
-            return Math.Max(1, maxPoints / 2);
-        }
+        if (ratio >= 0.70) return maxPoints;
+        if (ratio >= 0.40) return Math.Max(1, maxPoints / 2);
 
         return 0;
     }

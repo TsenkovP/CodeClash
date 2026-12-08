@@ -69,18 +69,22 @@
                 @if (isChoice)
                 {
                     <div class="row g-2 mt-1">
-                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionA" class="form-control form-control-sm" placeholder="Вариант A" required /></div>
-                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionB" class="form-control form-control-sm" placeholder="Вариант B" required /></div>
-                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionC" class="form-control form-control-sm" placeholder="Вариант C" required /></div>
-                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionD" class="form-control form-control-sm" placeholder="Вариант D" required /></div>
+                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionA" value="@q.OptionA" class="form-control form-control-sm" placeholder="Вариант А" required /></div>
+                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionB" value="@q.OptionB" class="form-control form-control-sm" placeholder="Вариант Б" required /></div>
+                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionC" value="@q.OptionC" class="form-control form-control-sm" placeholder="Вариант В" required /></div>
+                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionD" value="@q.OptionD" class="form-control form-control-sm" placeholder="Вариант Г" required /></div>
                         <div class="col-md-4 mt-2">
                             <label class="form-label small fw-semibold">Верен вариант</label>
                             <select name="Questions[@i].CorrectOptionIndex" class="form-select form-select-sm">
-                                <option value="0">Вариант A</option>
-                                <option value="1">Вариант B</option>
-                                <option value="2">Вариант C</option>
-                                <option value="3">Вариант D</option>
+                                <option value="0" selected="@(q.CorrectOptionIndex == 0)">Вариант А</option>
+                                <option value="1" selected="@(q.CorrectOptionIndex == 1)">Вариант Б</option>
+                                <option value="2" selected="@(q.CorrectOptionIndex == 2)">Вариант В</option>
+                                <option value="3" selected="@(q.CorrectOptionIndex == 3)">Вариант Г</option>
                             </select>
+                        </div>
+                        <div class="col-md-8 mt-2">
+                            <label class="form-label small fw-semibold">Обосновка / обяснение (по избор)</label>
+                            <input type="text" name="Questions[@i].Explanation" value="@q.Explanation" class="form-control form-control-sm" placeholder="Кратко обяснение към верния отговор..." />
                         </div>
                     </div>
                 }
@@ -88,7 +92,7 @@
                 {
                     <div class="mt-2">
                         <label class="form-label small fw-semibold">Еталонен отговор / ключови думи за проверка</label>
-                        <input type="text" name="Questions[@i].ExpectedOpenAnswer" class="form-control form-control-sm font-monospace"
+                        <input type="text" name="Questions[@i].ExpectedOpenAnswer" value="@q.ExpectedOpenAnswer" class="form-control form-control-sm font-monospace"
                                placeholder="Напр.: SELECT * FROM Employees WHERE Salary > 2000" required />
                     </div>
                 }

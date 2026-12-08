@@ -66,6 +66,47 @@ public class TestsController : Controller
 
     [HttpGet]
     [Authorize(Roles = AdminRoleName + "," + JudgeRoleName)]
+    public IActionResult Import()
+    {
+        return View();
+    }
+
+    [HttpPost]
+    [Authorize(Roles = AdminRoleName + "," + JudgeRoleName)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Import(IFormFile? documentFile)
+    {
+        if (documentFile == null || documentFile.Length == 0)
+        {
+            TempData["ErrorMessage"] = "Моля, изберете файл (.docx, .pdf или .txt) с тестови въпроси.";
+            return View();
+        }
+
+        using var stream = documentFile.OpenReadStream();
+        var parsedModel = await this.smartTestService.ParseTestFromDocumentAsync(stream, documentFile.FileName);
+
+        if (!parsedModel.Questions.Any())
+        {
+            TempData["ErrorMessage"] = "Не бяха разпознати номерирани въпроси (1., 2., ...) в документа.";
+            return View();
+        }
+
+        TempData["SuccessMessage"] = $"Успешно разпознати {parsedModel.Questions.Count} въпроса от „{documentFile.FileName}“! Прегледайте и публикувайте теста.";
+        return View("Create", parsedModel);
+    }
+
+    [HttpGet]
+    [Authorize(Roles = AdminRoleName + "," + JudgeRoleName)]
+    public IActionResult DownloadSampleTemplate()
+    {
+        byte[] bytes = this.smartTestService.GenerateSampleTestDocxTemplate();
+        return File(bytes,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "CodeClash_SmartTest_Template.docx");
+    }
+
+    [HttpGet]
+    [Authorize(Roles = AdminRoleName + "," + JudgeRoleName)]
     public IActionResult Create()
     {
         var model = new SmartTestCreateViewModel
