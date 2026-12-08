@@ -1,0 +1,97 @@
+@using CodeClash.Web.ViewModels.SmartTest
+@model SmartTestResultViewModel
+@{
+    ViewData["Title"] = "Резултат от тест";
+    int mins = Model.TimeSpentSeconds / 60;
+    int secs = Model.TimeSpentSeconds % 60;
+}
+
+<div class="card bg-white mb-4 overflow-hidden">
+    <div class="p-4 text-white" style="background: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 100%);">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <span class="badge bg-white bg-opacity-10 border border-white border-opacity-25 mb-2">
+                    Протокол #@Model.AttemptId
+                </span>
+                <h2 class="fw-bold mb-1">@Model.TestTitle</h2>
+                <p class="mb-0 text-white-50">Участник: <strong class="text-white">@Model.StudentName</strong> • Време: @mins мин @secs сек</p>
+            </div>
+            <div class="text-md-end">
+                <div class="small text-white-50">Оценка (шестобална)</div>
+                <div class="display-5 fw-bold">@Model.BulgarianGrade.ToString("F2")</div>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row text-center g-3">
+            <div class="col-4">
+                <div class="small text-muted">Получени точки</div>
+                <div class="fs-4 fw-bold font-monospace text-primary">@Model.EarnedPoints / @Model.MaxPoints</div>
+            </div>
+            <div class="col-4">
+                <div class="small text-muted">Успеваемост</div>
+                <div class="fs-4 fw-bold font-monospace">@Model.Percentage.ToString("F1")%</div>
+            </div>
+            <div class="col-4">
+                <div class="small text-muted">Статус</div>
+                <div class="fs-5 fw-bold @(Model.Percentage >= 50 ? "text-success" : "text-danger")">
+                    @(Model.Percentage >= 50 ? "Издържан" : "Неиздържан")
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h4 class="fw-bold mb-3">Детайлен разбор на въпросите</h4>
+
+@foreach (var q in Model.QuestionResults)
+{
+    string borderClass = q.IsCorrect ? "border-success" : (q.IsPartial ? "border-warning" : "border-danger");
+    string badgeClass = q.IsCorrect ? "bg-success" : (q.IsPartial ? "bg-warning text-dark" : "bg-danger");
+    string statusLabel = q.IsCorrect ? "Верен" : (q.IsPartial ? "Частично верен" : "Грешен");
+
+    <div class="card bg-white mb-3 border-start border-4 @borderClass">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                    <span class="fw-bold">Въпрос @q.Number</span>
+                    <span class="badge @badgeClass ms-2">@statusLabel</span>
+                </div>
+                <span class="font-monospace fw-bold">@q.EarnedPoints / @q.MaxPoints т.</span>
+            </div>
+            <p class="mb-2">@q.QuestionText</p>
+
+            @if (!string.IsNullOrWhiteSpace(q.CodeSnippet))
+            {
+                <pre class="bg-dark text-light p-2 rounded font-monospace small mb-2"><code>@q.CodeSnippet</code></pre>
+            }
+
+            <div class="row g-2 small mt-2">
+                <div class="col-md-6">
+                    <div class="p-2 rounded bg-light border">
+                        <span class="text-muted d-block">Вашият отговор:</span>
+                        <strong class="@(q.IsCorrect ? "text-success" : "text-dark")">@q.UserAnswer</strong>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-2 rounded bg-success bg-opacity-10 border border-success border-opacity-25">
+                        <span class="text-muted d-block">Правилен / еталонен отговор:</span>
+                        <strong class="text-success">@q.CorrectAnswer</strong>
+                    </div>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(q.Explanation))
+            {
+                <div class="small text-muted mt-2">
+                    <strong>Обяснение:</strong> @q.Explanation
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<div class="d-flex gap-2 mt-4 mb-5">
+    <a asp-action="Take" asp-route-id="@Model.TestId" class="btn btn-outline-primary">Реши отново</a>
+    <a asp-action="Index" class="btn btn-primary">Всички тестове</a>
+</div>

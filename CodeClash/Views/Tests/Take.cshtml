@@ -1,0 +1,137 @@
+@using CodeClash.Web.ViewModels.SmartTest
+@model SmartTestTakeViewModel
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="sticky-top bg-white border rounded-3 shadow-sm p-3 mb-4" style="top: 76px; z-index: 1010;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <span class="badge bg-info text-dark me-1">@Model.Subject</span>
+            <strong class="fs-5">@Model.Title</strong>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+            <span class="small text-muted">
+                Отговорени: <strong id="answeredCount" class="text-dark">0</strong> / @Model.Questions.Count
+            </span>
+            <span id="timerBadge" class="badge bg-dark fs-6 font-monospace px-3 py-2">
+                ⏱ @Model.DurationMinutes:00
+            </span>
+        </div>
+    </div>
+    <div class="progress mt-2" style="height: 6px;">
+        <div id="testProgressBar" class="progress-bar bg-primary" style="width: 0%;"></div>
+    </div>
+</div>
+
+<form id="smartTestForm" asp-action="Submit" method="post">
+    <input type="hidden" name="TestId" value="@Model.Id" />
+    <input type="hidden" id="timeSpentInput" name="TimeSpentSeconds" value="0" />
+
+    @for (int i = 0; i < Model.Questions.Count; i++)
+    {
+        var q = Model.Questions[i];
+        <div class="card bg-white mb-4 question-card" data-question-id="@q.Id">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="badge bg-primary me-2">Въпрос @q.Number</span>
+                    <span class="badge @(q.Type == SmartQuestionType.SingleChoice ? "bg-secondary" : "bg-warning text-dark")">
+                        @(q.Type == SmartQuestionType.SingleChoice ? "Избираем отговор" : "Отворен отговор")
+                    </span>
+                </div>
+                <span class="font-monospace small fw-bold text-muted">@q.Points т.</span>
+            </div>
+            <div class="card-body">
+                <p class="fw-semibold fs-6 mb-3">@q.Text</p>
+
+                @if (!string.IsNullOrWhiteSpace(q.CodeSnippet))
+                {
+                    <pre class="bg-dark text-light p-3 rounded-3 font-monospace small mb-3"><code>@q.CodeSnippet</code></pre>
+                }
+
+                @if (q.Type == SmartQuestionType.SingleChoice)
+                {
+                    <div class="list-group">
+                        @for (int optIdx = 0; optIdx < q.Options.Count; optIdx++)
+                        {
+                            string letter = ((char)('A' + optIdx)).ToString();
+                            string inputId = $"q_{q.Id}_opt_{optIdx}";
+                            <label for="@inputId" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-2 cursor-pointer">
+                                <input class="form-check-input mt-0 question-input" type="radio"
+                                       name="Answers[@q.Id]" id="@inputId" value="@optIdx" />
+                                <span class="badge bg-light text-dark border font-monospace">@letter</span>
+                                <span>@q.Options[optIdx]</span>
+                            </label>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <label class="form-label small text-muted">Вашият отговор (текст, израз или код):</label>
+                    <textarea name="Answers[@q.Id]" rows="3" class="form-control font-monospace question-input"
+                              placeholder="Въведете вашия отговор тук..."></textarea>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="d-flex justify-content-between align-items-center mb-5">
+        <a asp-action="Index" class="btn btn-outline-secondary">← Назад към тестовете</a>
+        <button type="submit" class="btn btn-success btn-lg px-5"
+                onclick="return confirm('Сигурни ли сте, че искате да предадете теста за оценяване?');">
+            Предай теста
+        </button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        const totalQuestions = @Model.Questions.Count;
+        let remainingSeconds = @Model.DurationMinutes * 60;
+        let elapsedSeconds = 0;
+
+        const timerBadge = document.getElementById('timerBadge');
+        const timeSpentInput = document.getElementById('timeSpentInput');
+        const answeredCountEl = document.getElementById('answeredCount');
+        const progressBar = document.getElementById('testProgressBar');
+        const form = document.getElementById('smartTestForm');
+
+        function updateProgress() {
+            let answered = 0;
+            document.querySelectorAll('.question-card').forEach(card => {
+                const radioChecked = card.querySelector('input[type="radio"]:checked');
+                const textarea = card.querySelector('textarea');
+                if (radioChecked || (textarea && textarea.value.trim().length > 0)) {
+                    answered++;
+                }
+            });
+            answeredCountEl.textContent = answered;
+            const pct = totalQuestions > 0 ? Math.round((answered / totalQuestions) * 100) : 0;
+            progressBar.style.width = pct + '%';
+        }
+
+        document.querySelectorAll('.question-input').forEach(el => {
+            el.addEventListener('change', updateProgress);
+            el.addEventListener('input', updateProgress);
+        });
+
+        const interval = setInterval(() => {
+            elapsedSeconds++;
+            timeSpentInput.value = elapsedSeconds;
+
+            if (remainingSeconds > 0) {
+                remainingSeconds--;
+                const mins = Math.floor(remainingSeconds / 60);
+                const secs = remainingSeconds % 60;
+                timerBadge.textContent = `⏱ ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                if (remainingSeconds <= 60) {
+                    timerBadge.classList.remove('bg-dark');
+                    timerBadge.classList.add('bg-danger');
+                }
+            } else {
+                clearInterval(interval);
+                form.submit();
+            }
+        }, 1000);
+    </script>
+}
