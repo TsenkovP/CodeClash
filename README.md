@@ -114,6 +114,25 @@
 
 ---
 
+## 🧪 Модулни тестове и покритие (Unit Tests)
+
+Проектът включва **25+ модулни теста** на базата на **NUnit** и **EF Core InMemory** в проекта `CodeClash.Services.Tests`, покриващи основните бизнес услуги и защити:
+
+| Тестов пакет (`CodeClash.Services.Tests`) | Покрита бизнес логика |
+| :--- | :--- |
+| `ArenaServiceTests` | Компилация и изпълнение на C# (Roslyn) и SQL (SQLite), защита от опасни системни операции (`CodeSecurityValidator`), изчисляване на точки |
+| `DocumentImportAndAdminArenaTests` | Импорт на многозадачни документи, санитизация и транслация на T-SQL схеми, качване на `.sql`/`.db` бази данни, админ управление на видимост и масово изтриване |
+| `ServicesTests` | Управление на състезания, регистрация на отбори, проверка на срокове и валидации на бизнес правилата |
+| `LeaderboardExportServiceTests` | Изчисляване на класиране, генериране на официални протоколи в Excel (`.xlsx`) и PDF (`.pdf`) |
+| `CertificateServiceTests` | Генериране на персонални PDF грамоти с уникален код и верификация |
+| `GitHubServiceTests` | Валидация на GitHub URL адреси и интеграция с GitHub REST API |
+
+Стартиране на тестовете и измерване на покритието:
+
+    dotnet test CodeClash.sln --collect:"XPlat Code Coverage"
+
+---
+
 ## 📋 Реализирани етапи и планове
 
 - [x] Управление на роли и права чрез ASP.NET Core Identity (`Administrator`, `Judge`, `User`) и вход/регистрация с Google OAuth 2.0.
