@@ -5,9 +5,9 @@
     bool isAdmin = User.IsInRole(AdminRoleName);
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
     <div>
-        <h2 class="fw-bold mb-0">CodeClash Arena — C# & SQL Задачи</h2>
+        <h2 class="fw-bold mb-1">CodeClash Arena — C# & SQL Задачи</h2>
         <p class="text-muted mb-0">Решавайте задачи в реално време с автоматична проверка на тестове</p>
     </div>
     @if (isAdmin)
@@ -19,9 +19,40 @@
     }
 </div>
 
+<!-- Лента за търсене и филтриране -->
+<div class="card p-3 mb-3 bg-white">
+    <div class="row g-2 align-items-center">
+        <div class="col-md-5">
+            <input type="text" id="arenaSearchInput" class="form-control" placeholder="Търсене на задача по заглавие или състезание..." />
+        </div>
+        <div class="col-sm-6 col-md-3">
+            <select id="arenaLangFilter" class="form-select">
+                <option value="all">Всички езици</option>
+                <option value="CSharp">C# (.NET 9)</option>
+                <option value="Sql">SQL (SQLite)</option>
+            </select>
+        </div>
+        <div class="col-sm-6 col-md-2">
+            <select id="arenaStatusFilter" class="form-select">
+                <option value="all">Всички статуси</option>
+                <option value="solved">Решени</option>
+                <option value="partial">Частично</option>
+                <option value="unsolved">Нерешени</option>
+                @if (isAdmin)
+                {
+                    <option value="hidden">Скрити</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2 text-md-end text-muted small">
+            Показани: <strong id="visibleProblemsCount" class="text-dark">@Model.Count()</strong> / @Model.Count()
+        </div>
+    </div>
+</div>
+
 @if (isAdmin && Model.Any())
 {
-    <form id="bulkArenaForm" asp-action="BulkAction" method="post" class="card shadow-sm p-2 px-3 mb-3 bg-light d-flex flex-row align-items-center justify-content-between flex-wrap gap-2">
+    <form id="bulkArenaForm" asp-action="BulkAction" method="post" class="card p-2 px-3 mb-3 bg-light d-flex flex-row align-items-center justify-content-between flex-wrap gap-2">
         <div class="small text-muted">
             Избрани задачи: <strong id="selectedCountBadge" class="text-dark">0</strong>
         </div>
@@ -40,7 +71,7 @@
     </form>
 }
 
-<div class="table-responsive shadow-sm bg-white rounded">
+<div class="table-responsive bg-white">
     <table class="table table-hover align-middle mb-0">
         <thead class="table-dark">
             <tr>
@@ -58,10 +89,15 @@
                 <th></th>
             </tr>
         </thead>
-        <tbody>
+        <tbody id="arenaProblemsBody">
             @foreach (var p in Model)
             {
-                <tr class="@(!p.IsPublished ? "table-secondary opacity-75" : "")">
+                string rowStatus = !p.IsPublished ? "hidden" : (p.IsSolved ? "solved" : (p.BestUserPoints > 0 ? "partial" : "unsolved"));
+                <tr class="arena-problem-row @(!p.IsPublished ? "table-secondary opacity-75" : "")"
+                    data-title="@p.Title.ToLowerInvariant()"
+                    data-comp="@((p.CompetitionTitle ?? "свободна тренировка").ToLowerInvariant())"
+                    data-lang="@p.Language.ToString()"
+                    data-status="@rowStatus">
                     @if (isAdmin)
                     {
                         <td>
@@ -93,7 +129,7 @@
                         </span>
                     </td>
                     <td class="text-muted">@(p.CompetitionTitle ?? "Свободна тренировка")</td>
-                    <td><strong>@p.BestUserPoints</strong> / @p.MaxPoints т.</td>
+                    <td class="font-monospace"><strong>@p.BestUserPoints</strong> / @p.MaxPoints т.</td>
                     <td class="text-end text-nowrap">
                         <a asp-action="Solve" asp-route-id="@p.Id" class="btn btn-sm btn-primary">Решавай</a>
                         @if (isAdmin)
@@ -115,33 +151,80 @@
     </table>
 </div>
 
-@if (isAdmin)
-{
-    @section Scripts {
-        <script>
-            const selectAll = document.getElementById('selectAllProblems');
-            const checkboxes = document.querySelectorAll('.problem-checkbox');
-            const badge = document.getElementById('selectedCountBadge');
-            const bulkButtons = document.querySelectorAll('.bulk-action-btn');
+@section Scripts {
+    <script>
+        const searchInput = document.getElementById('arenaSearchInput');
+        const langFilter = document.getElementById('arenaLangFilter');
+        const statusFilter = document.getElementById('arenaStatusFilter');
+        const rows = Array.from(document.querySelectorAll('.arena-problem-row'));
+        const visibleCountEl = document.getElementById('visibleProblemsCount');
 
-            function updateBulkState() {
-                const checkedCount = Array.from(checkboxes).filter(cb => cb.checked).length;
-                if (badge) badge.textContent = checkedCount;
-                bulkButtons.forEach(btn => btn.disabled = checkedCount === 0);
-                if (selectAll) {
-                    selectAll.checked = checkboxes.length > 0 && checkedCount === checkboxes.length;
-                    selectAll.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
-                }
-            }
+        const selectAll = document.getElementById('selectAllProblems');
+        const checkboxes = Array.from(document.querySelectorAll('.problem-checkbox'));
+        const badge = document.getElementById('selectedCountBadge');
+        const bulkButtons = document.querySelectorAll('.bulk-action-btn');
 
+        function getVisibleCheckboxes() {
+            return rows
+                .filter(r => r.style.display !== 'none')
+                .map(r => r.querySelector('.problem-checkbox'))
+                .filter(cb => cb !== null);
+        }
+
+        function updateBulkState() {
+            const checkedCount = checkboxes.filter(cb => cb.checked).length;
+            if (badge) badge.textContent = checkedCount;
+            bulkButtons.forEach(btn => btn.disabled = checkedCount === 0);
+
+            const visibleCbs = getVisibleCheckboxes();
+            const visibleChecked = visibleCbs.filter(cb => cb.checked).length;
             if (selectAll) {
-                selectAll.addEventListener('change', () => {
-                    checkboxes.forEach(cb => cb.checked = selectAll.checked);
-                    updateBulkState();
-                });
+                selectAll.checked = visibleCbs.length > 0 && visibleChecked === visibleCbs.length;
+                selectAll.indeterminate = visibleChecked > 0 && visibleChecked < visibleCbs.length;
             }
+        }
 
-            checkboxes.forEach(cb => cb.addEventListener('change', updateBulkState));
-        </script>
-    }
+        function applyArenaFilters() {
+            const query = (searchInput?.value || '').trim().toLowerCase();
+            const lang = langFilter?.value || 'all';
+            const status = statusFilter?.value || 'all';
+            let visible = 0;
+
+            rows.forEach(row => {
+                const title = row.dataset.title || '';
+                const comp = row.dataset.comp || '';
+                const rowLang = row.dataset.lang || '';
+                const rowStatus = row.dataset.status || '';
+
+                const matchesQuery = !query || title.includes(query) || comp.includes(query);
+                const matchesLang = lang === 'all' || rowLang === lang;
+                const matchesStatus = status === 'all' || rowStatus === status;
+
+                if (matchesQuery && matchesLang && matchesStatus) {
+                    row.style.display = '';
+                    visible++;
+                } else {
+                    row.style.display = 'none';
+                    const cb = row.querySelector('.problem-checkbox');
+                    if (cb) cb.checked = false;
+                }
+            });
+
+            if (visibleCountEl) visibleCountEl.textContent = visible;
+            updateBulkState();
+        }
+
+        searchInput?.addEventListener('input', applyArenaFilters);
+        langFilter?.addEventListener('change', applyArenaFilters);
+        statusFilter?.addEventListener('change', applyArenaFilters);
+
+        if (selectAll) {
+            selectAll.addEventListener('change', () => {
+                getVisibleCheckboxes().forEach(cb => cb.checked = selectAll.checked);
+                updateBulkState();
+            });
+        }
+
+        checkboxes.forEach(cb => cb.addEventListener('change', updateBulkState));
+    </script>
 }
