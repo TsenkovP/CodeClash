@@ -827,7 +827,10 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
     }
 
     private static string NormalizeUploadedSqlScript(string sql)
-    {
+{
+    // Премахваме /* ... */ и -- ... коментарите от файла
+    sql = Regex.Replace(sql, @"/\*.*?\*/", "", RegexOptions.Singleline);
+    sql = Regex.Replace(sql, @"--[^\r\n]*", "");
         string cleaned = Regex.Replace(sql, @"^\s*(CREATE\s+DATABASE|ALTER\s+DATABASE|USE\s+\[?\w+\]?|SET\s+ANSI_NULLS.*|SET\s+QUOTED_IDENTIFIER.*|GO)\s*;?\s*$", "", RegexOptions.IgnoreCase | RegexOptions.Multiline);
         cleaned = Regex.Replace(cleaned, @"\bIDENTITY\s*\(\s*\d+\s*,\s*\d+\s*\)", "", RegexOptions.IgnoreCase);
         cleaned = Regex.Replace(cleaned, @"\bN?VARCHAR\s*\(\s*(?:MAX|\d+)\s*\)", "TEXT", RegexOptions.IgnoreCase);
