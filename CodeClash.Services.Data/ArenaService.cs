@@ -368,10 +368,14 @@ public class ArenaService : IArenaService
                 await using var connection = new SqliteConnection("Data Source=:memory:");
                 await connection.OpenAsync();
 
-                if (!string.IsNullOrWhiteSpace(problem.SetupSqlScript))
+                string effectiveSetupSql = !string.IsNullOrWhiteSpace(problem.SetupSqlScript)
+            ? problem.SetupSqlScript
+            : ProblemDocumentImportService.DefaultSoftUniSetupSql;
+
+        if (!string.IsNullOrWhiteSpace(effectiveSetupSql))
                 {
                     await using var setupCmd = connection.CreateCommand();
-                    setupCmd.CommandText = problem.SetupSqlScript;
+                    setupCmd.CommandText = effectiveSetupSql;
                     setupCmd.CommandTimeout = 3;
                     await setupCmd.ExecuteNonQueryAsync();
                 }
