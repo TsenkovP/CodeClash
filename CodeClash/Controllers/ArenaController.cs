@@ -128,7 +128,7 @@ public class ArenaController : Controller
     [HttpPost]
     [Authorize(Roles = AdminRoleName)]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ParseDocument(IFormFile? documentFile, int? competitionId)
+    public async Task<IActionResult> ParseDocument(IFormFile? documentFile, IFormFile? databaseFile, int? competitionId)
     {
         var comps = await this.competitionService.AllAsync(itemsPerPage: 100);
         ViewBag.Competitions = new SelectList(comps.Competitions, "Id", "Title", competitionId);
@@ -142,7 +142,8 @@ public class ArenaController : Controller
         try
         {
             using var stream = documentFile.OpenReadStream();
-            var parsed = await this.documentImportService.ParseDocumentAsync(stream, documentFile.FileName);
+            using var dbStream = databaseFile != null && databaseFile.Length > 0 ? databaseFile.OpenReadStream() : null;
+            var parsed = await this.documentImportService.ParseDocumentAsync(stream, documentFile.FileName, dbStream, databaseFile?.FileName);
             var model = new ProblemImportViewModel
             {
                 CompetitionId = competitionId,

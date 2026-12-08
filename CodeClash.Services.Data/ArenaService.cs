@@ -293,7 +293,7 @@ public class ArenaService : IArenaService
                 }
 
                 await using var userCmd = connection.CreateCommand();
-                userCmd.CommandText = userSql;
+                userCmd.CommandText = ProblemDocumentImportService.TranslateTSqlToSqlite(userSql);
                 userCmd.CommandTimeout = 3;
 
                 var sb = new StringBuilder();
