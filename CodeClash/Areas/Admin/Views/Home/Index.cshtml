@@ -112,19 +112,29 @@
                         @if (!user.IsAdmin && !user.IsJudge) { <span class="badge bg-secondary">User</span> }
                     </td>
                     <td class="text-end text-nowrap">
-                        <form asp-action="ToggleJudgeRole" method="post" class="d-inline">
-                            <input type="hidden" name="userId" value="@user.UserId" />
-                            <button type="submit" class="btn btn-sm @(user.IsJudge ? "btn-outline-warning" : "btn-outline-primary")">
-                                @(user.IsJudge ? "Премахни Жури" : "Назначи Жури")
-                            </button>
-                        </form>
-                        @if (!user.IsAdmin)
+                        @if (User.IsInRole(AdminRoleName))
                         {
-                            <form asp-action="DeleteUser" method="post" class="d-inline"
-                                  onsubmit="return confirm('Сигурни ли сте, че искате да изтриете потребител „@user.Email“?');">
+                            <form asp-action="ChangeUserRole" method="post" class="d-inline-flex align-items-center gap-1">
                                 <input type="hidden" name="userId" value="@user.UserId" />
-                                <button type="submit" class="btn btn-sm btn-outline-danger">Изтрий</button>
+                                <select name="selectedRole" class="form-select form-select-sm" style="width: auto;"
+                                        onchange="this.form.submit()" aria-label="Избор на роля">
+                                    <option value="User" selected="@(!user.IsAdmin && !user.IsJudge)">User</option>
+                                    <option value="Judge" selected="@(!user.IsAdmin && user.IsJudge)">Judge</option>
+                                    <option value="Administrator" selected="@(user.IsAdmin)">Administrator</option>
+                                </select>
                             </form>
+                            @if (!user.IsAdmin)
+                            {
+                                <form asp-action="DeleteUser" method="post" class="d-inline ms-1"
+                                      onsubmit="return confirm('Сигурни ли сте, че искате да изтриете потребител „@user.Email“?');">
+                                    <input type="hidden" name="userId" value="@user.UserId" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Изтрий</button>
+                                </form>
+                            }
+                        }
+                        else
+                        {
+                            <span class="text-muted small">Само за администратор</span>
                         }
                     </td>
                 </tr>

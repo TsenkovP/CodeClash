@@ -126,6 +126,65 @@ public class HomeController : Controller
     [HttpPost]
     [Authorize(Roles = AdminRoleName)]
     [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangeUserRole(string userId, string selectedRole)
+    {
+        if (!this.User.IsInRole(AdminRoleName))
+        {
+            return Forbid();
+        }
+
+        var user = await this.userManager.FindByIdAsync(userId);
+        if (user == null)
+        {
+            return NotFound();
+        }
+
+        string? currentUserId = this.userManager.GetUserId(this.User);
+        if (user.Id == currentUserId && selectedRole != AdminRoleName)
+        {
+            TempData["ErrorMessage"] = "Не можете да премахнете собствената си администраторска роля.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        bool isCurrentlyAdmin = await this.userManager.IsInRoleAsync(user, AdminRoleName);
+        if (isCurrentlyAdmin && selectedRole != AdminRoleName)
+        {
+            var allAdmins = await this.userManager.GetUsersInRoleAsync(AdminRoleName);
+            if (allAdmins.Count <= 1)
+            {
+                TempData["ErrorMessage"] = "В системата трябва да остане поне един администратор.";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        var existingRoles = await this.userManager.GetRolesAsync(user);
+        if (existingRoles.Any())
+        {
+            await this.userManager.RemoveFromRolesAsync(user, existingRoles);
+        }
+
+        if (selectedRole == AdminRoleName)
+        {
+            await this.userManager.AddToRoleAsync(user, AdminRoleName);
+            TempData["SuccessMessage"] = $"Потребителят {user.Email} вече има роля Administrator.";
+        }
+        else if (selectedRole == JudgeRoleName)
+        {
+            await this.userManager.AddToRoleAsync(user, JudgeRoleName);
+            TempData["SuccessMessage"] = $"Потребителят {user.Email} вече има роля Judge (Жури).";
+        }
+        else
+        {
+            await this.userManager.AddToRoleAsync(user, UserRoleName);
+            TempData["SuccessMessage"] = $"Ролята на {user.Email} беше променена на User.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleJudgeRole(string userId)
     {
         var user = await this.userManager.FindByIdAsync(userId);
