@@ -33,8 +33,12 @@
         <tbody>
             @foreach (var p in Model)
             {
-                <tr>
+                <tr class="@(!p.IsPublished ? "table-secondary opacity-75" : "")">
                     <td>
+                        @if (!p.IsPublished)
+                        {
+                            <span class="badge bg-dark me-1">Скрита</span>
+                        }
                         @if (p.IsSolved)
                         {
                             <span class="badge bg-success">Решена</span>
@@ -56,8 +60,20 @@
                     </td>
                     <td class="text-muted">@(p.CompetitionTitle ?? "Свободна тренировка")</td>
                     <td><strong>@p.BestUserPoints</strong> / @p.MaxPoints т.</td>
-                    <td class="text-end">
+                    <td class="text-end text-nowrap">
                         <a asp-action="Solve" asp-route-id="@p.Id" class="btn btn-sm btn-primary">Решавай</a>
+                        @if (User.IsInRole(AdminRoleName))
+                        {
+                            <form asp-action="ToggleVisibility" asp-route-id="@p.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm @(p.IsPublished ? "btn-outline-secondary" : "btn-warning")">
+                                    @(p.IsPublished ? "Скрий" : "Покажи")
+                                </button>
+                            </form>
+                            <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('Сигурни ли сте, че искате да изтриете задача „@p.Title“?');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Изтрий</button>
+                            </form>
+                        }
                     </td>
                 </tr>
             }

@@ -35,7 +35,8 @@ public class ArenaController : Controller
     public async Task<IActionResult> Index()
     {
         string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var problems = await this.arenaService.GetAllProblemsAsync(userId);
+        bool isAdmin = User.IsInRole(AdminRoleName);
+        var problems = await this.arenaService.GetAllProblemsAsync(userId, includeHidden: isAdmin);
         return View(problems);
     }
 
@@ -43,7 +44,8 @@ public class ArenaController : Controller
     public async Task<IActionResult> Solve(int id)
     {
         string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var model = await this.arenaService.GetProblemForSolveAsync(id, userId);
+        bool isAdmin = User.IsInRole(AdminRoleName);
+        var model = await this.arenaService.GetProblemForSolveAsync(id, userId, includeHidden: isAdmin);
         if (model == null)
         {
             return NotFound();
@@ -88,6 +90,30 @@ public class ArenaController : Controller
         }
 
         return RedirectToAction(nameof(Solve), new { id });
+    }
+
+    [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleVisibility(int id)
+    {
+        bool ok = await this.arenaService.ToggleProblemVisibilityAsync(id);
+        TempData[ok ? "SuccessMessage" : "ErrorMessage"] = ok
+            ? "Видимостта на задачата беше променена."
+            : "Задачата не беше намерена.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        bool deleted = await this.arenaService.DeleteProblemAsync(id);
+        TempData[deleted ? "SuccessMessage" : "ErrorMessage"] = deleted
+            ? "Задачата и свързаните с нея тестове/решения бяха изтрити."
+            : "Задачата не беше намерена.";
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpGet]

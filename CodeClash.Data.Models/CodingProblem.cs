@@ -29,6 +29,8 @@ public class CodingProblem
 
     public int TimeLimitMs { get; set; } = 2000;
 
+    public bool IsPublished { get; set; } = true;
+
     public int? CompetitionId { get; set; }
     public Competition? Competition { get; set; }
 

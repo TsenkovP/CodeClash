@@ -11,4 +11,5 @@ public class CodingProblemListViewModel
     public string? CompetitionTitle { get; set; }
     public int BestUserPoints { get; set; }
     public bool IsSolved { get; set; }
+    public bool IsPublished { get; set; } = true;
 }

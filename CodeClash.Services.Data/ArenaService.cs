@@ -55,12 +55,20 @@ public class ArenaService : IArenaService
         this.dbContext = dbContext;
     }
 
-    public async Task<IEnumerable<CodingProblemListViewModel>> GetAllProblemsAsync(string? userId)
+    public async Task<IEnumerable<CodingProblemListViewModel>> GetAllProblemsAsync(string? userId, bool includeHidden = false)
     {
-        var problems = await this.dbContext.CodingProblems
+        var query = this.dbContext.CodingProblems
             .AsNoTracking()
             .Include(p => p.Competition)
             .Include(p => p.Submissions)
+            .AsQueryable();
+
+        if (!includeHidden)
+        {
+            query = query.Where(p => p.IsPublished);
+        }
+
+        var problems = await query
             .OrderBy(p => p.Id)
             .ToListAsync();
 
@@ -80,7 +88,8 @@ public class ArenaService : IArenaService
                 MaxPoints = p.MaxPoints,
                 CompetitionTitle = p.Competition?.Title,
                 BestUserPoints = bestPoints,
-                IsSolved = userSubs.Any(s => s.Status == SubmissionStatus.Accepted)
+                IsSolved = userSubs.Any(s => s.Status == SubmissionStatus.Accepted),
+                IsPublished = p.IsPublished
             };
         });
     }
@@ -97,7 +106,7 @@ public class ArenaService : IArenaService
         return TimeZoneInfo.ConvertTimeToUtc(unspecified, GetSofiaTimeZone());
     }
 
-    public async Task<CodingProblemSolveViewModel?> GetProblemForSolveAsync(int id, string? userId)
+    public async Task<CodingProblemSolveViewModel?> GetProblemForSolveAsync(int id, string? userId, bool includeHidden = false)
     {
         var problem = await this.dbContext.CodingProblems
             .AsNoTracking()
@@ -105,7 +114,7 @@ public class ArenaService : IArenaService
             .Include(p => p.TestCases)
             .FirstOrDefaultAsync(p => p.Id == id);
 
-        if (problem == null)
+        if (problem == null || (!problem.IsPublished && !includeHidden))
         {
             return null;
         }
@@ -155,6 +164,38 @@ public class ArenaService : IArenaService
                 .ToList(),
             MySubmissions = history
         };
+    }
+
+    public async Task<bool> ToggleProblemVisibilityAsync(int id)
+    {
+        var problem = await this.dbContext.CodingProblems.FirstOrDefaultAsync(p => p.Id == id);
+        if (problem == null)
+        {
+            return false;
+        }
+
+        problem.IsPublished = !problem.IsPublished;
+        await this.dbContext.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> DeleteProblemAsync(int id)
+    {
+        var problem = await this.dbContext.CodingProblems
+            .Include(p => p.TestCases)
+            .Include(p => p.Submissions)
+            .FirstOrDefaultAsync(p => p.Id == id);
+
+        if (problem == null)
+        {
+            return false;
+        }
+
+        this.dbContext.ProblemTestCases.RemoveRange(problem.TestCases);
+        this.dbContext.CodeSubmissions.RemoveRange(problem.Submissions);
+        this.dbContext.CodingProblems.Remove(problem);
+        await this.dbContext.SaveChangesAsync();
+        return true;
     }
 
     public async Task<int> CreateProblemAsync(CodingProblemFormModel model)

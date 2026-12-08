@@ -109,6 +109,15 @@ using (var scope = app.Services.CreateScope())
         if (context.Database.IsSqlite())
         {
             await context.Database.EnsureCreatedAsync();
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE CodingProblems ADD COLUMN IsPublished INTEGER NOT NULL DEFAULT 1;");
+            }
+            catch
+            {
+                // Колоната вече съществува
+            }
         }
         else
         {
