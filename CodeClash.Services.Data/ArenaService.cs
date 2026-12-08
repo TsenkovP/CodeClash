@@ -198,6 +198,57 @@ public class ArenaService : IArenaService
         return true;
     }
 
+    public async Task<int> SetProblemsVisibilityBulkAsync(IEnumerable<int> ids, bool isPublished)
+    {
+        var idList = ids.Distinct().ToList();
+        if (!idList.Any())
+        {
+            return 0;
+        }
+
+        var problems = await this.dbContext.CodingProblems
+            .Where(p => idList.Contains(p.Id))
+            .ToListAsync();
+
+        foreach (var p in problems)
+        {
+            p.IsPublished = isPublished;
+        }
+
+        await this.dbContext.SaveChangesAsync();
+        return problems.Count;
+    }
+
+    public async Task<int> DeleteProblemsBulkAsync(IEnumerable<int> ids)
+    {
+        var idList = ids.Distinct().ToList();
+        if (!idList.Any())
+        {
+            return 0;
+        }
+
+        var problems = await this.dbContext.CodingProblems
+            .Include(p => p.TestCases)
+            .Include(p => p.Submissions)
+            .Where(p => idList.Contains(p.Id))
+            .ToListAsync();
+
+        if (!problems.Any())
+        {
+            return 0;
+        }
+
+        foreach (var p in problems)
+        {
+            this.dbContext.ProblemTestCases.RemoveRange(p.TestCases);
+            this.dbContext.CodeSubmissions.RemoveRange(p.Submissions);
+        }
+
+        this.dbContext.CodingProblems.RemoveRange(problems);
+        await this.dbContext.SaveChangesAsync();
+        return problems.Count;
+    }
+
     public async Task<int> CreateProblemAsync(CodingProblemFormModel model)
     {
         var problem = new CodingProblem

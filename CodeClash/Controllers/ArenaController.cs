@@ -116,6 +116,39 @@ public class ArenaController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BulkAction(int[]? selectedIds, string bulkOperation)
+    {
+        if (selectedIds == null || selectedIds.Length == 0)
+        {
+            TempData["ErrorMessage"] = "Моля, изберете поне една задача.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        switch (bulkOperation)
+        {
+            case "delete":
+                int deletedCount = await this.arenaService.DeleteProblemsBulkAsync(selectedIds);
+                TempData["SuccessMessage"] = $"Успешно изтрити задачи: {deletedCount}.";
+                break;
+            case "hide":
+                int hiddenCount = await this.arenaService.SetProblemsVisibilityBulkAsync(selectedIds, isPublished: false);
+                TempData["SuccessMessage"] = $"Скрити задачи: {hiddenCount}.";
+                break;
+            case "show":
+                int shownCount = await this.arenaService.SetProblemsVisibilityBulkAsync(selectedIds, isPublished: true);
+                TempData["SuccessMessage"] = $"Публикувани задачи: {shownCount}.";
+                break;
+            default:
+                TempData["ErrorMessage"] = "Невалидна масова операция.";
+                break;
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
     [HttpGet]
     [Authorize(Roles = AdminRoleName)]
     public async Task<IActionResult> Create(int? competitionId = null)

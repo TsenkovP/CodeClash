@@ -2,6 +2,7 @@
 @model IEnumerable<CodeClash.Web.ViewModels.Arena.CodingProblemListViewModel>
 @{
     ViewData["Title"] = "Арена за задачи (C# & SQL)";
+    bool isAdmin = User.IsInRole(AdminRoleName);
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -9,7 +10,7 @@
         <h2 class="fw-bold mb-0">CodeClash Arena — C# & SQL Задачи</h2>
         <p class="text-muted mb-0">Решавайте задачи в реално време с автоматична проверка на тестове</p>
     </div>
-    @if (User.IsInRole(AdminRoleName))
+    @if (isAdmin)
     {
         <div class="d-flex gap-2">
             <a asp-action="Import" class="btn btn-outline-primary">Импорт от PDF / Word</a>
@@ -18,10 +19,37 @@
     }
 </div>
 
+@if (isAdmin && Model.Any())
+{
+    <form id="bulkArenaForm" asp-action="BulkAction" method="post" class="card shadow-sm p-2 px-3 mb-3 bg-light d-flex flex-row align-items-center justify-content-between flex-wrap gap-2">
+        <div class="small text-muted">
+            Избрани задачи: <strong id="selectedCountBadge" class="text-dark">0</strong>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" name="bulkOperation" value="show" class="btn btn-sm btn-outline-success bulk-action-btn" disabled>
+                Покажи избраните
+            </button>
+            <button type="submit" name="bulkOperation" value="hide" class="btn btn-sm btn-outline-secondary bulk-action-btn" disabled>
+                Скрий избраните
+            </button>
+            <button type="submit" name="bulkOperation" value="delete" class="btn btn-sm btn-danger bulk-action-btn" disabled
+                    onclick="return confirm('Сигурни ли сте, че искате да изтриете всички избрани задачи и техните решения?');">
+                Изтрий избраните
+            </button>
+        </div>
+    </form>
+}
+
 <div class="table-responsive shadow-sm bg-white rounded">
     <table class="table table-hover align-middle mb-0">
         <thead class="table-dark">
             <tr>
+                @if (isAdmin)
+                {
+                    <th style="width: 36px;">
+                        <input type="checkbox" id="selectAllProblems" class="form-check-input" title="Избери всички" />
+                    </th>
+                }
                 <th>Статус</th>
                 <th>Задача</th>
                 <th>Език</th>
@@ -34,6 +62,12 @@
             @foreach (var p in Model)
             {
                 <tr class="@(!p.IsPublished ? "table-secondary opacity-75" : "")">
+                    @if (isAdmin)
+                    {
+                        <td>
+                            <input type="checkbox" name="selectedIds" value="@p.Id" form="bulkArenaForm" class="form-check-input problem-checkbox" />
+                        </td>
+                    }
                     <td>
                         @if (!p.IsPublished)
                         {
@@ -62,7 +96,7 @@
                     <td><strong>@p.BestUserPoints</strong> / @p.MaxPoints т.</td>
                     <td class="text-end text-nowrap">
                         <a asp-action="Solve" asp-route-id="@p.Id" class="btn btn-sm btn-primary">Решавай</a>
-                        @if (User.IsInRole(AdminRoleName))
+                        @if (isAdmin)
                         {
                             <form asp-action="ToggleVisibility" asp-route-id="@p.Id" method="post" class="d-inline">
                                 <button type="submit" class="btn btn-sm @(p.IsPublished ? "btn-outline-secondary" : "btn-warning")">
@@ -80,3 +114,34 @@
         </tbody>
     </table>
 </div>
+
+@if (isAdmin)
+{
+    @section Scripts {
+        <script>
+            const selectAll = document.getElementById('selectAllProblems');
+            const checkboxes = document.querySelectorAll('.problem-checkbox');
+            const badge = document.getElementById('selectedCountBadge');
+            const bulkButtons = document.querySelectorAll('.bulk-action-btn');
+
+            function updateBulkState() {
+                const checkedCount = Array.from(checkboxes).filter(cb => cb.checked).length;
+                if (badge) badge.textContent = checkedCount;
+                bulkButtons.forEach(btn => btn.disabled = checkedCount === 0);
+                if (selectAll) {
+                    selectAll.checked = checkboxes.length > 0 && checkedCount === checkboxes.length;
+                    selectAll.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
+                }
+            }
+
+            if (selectAll) {
+                selectAll.addEventListener('change', () => {
+                    checkboxes.forEach(cb => cb.checked = selectAll.checked);
+                    updateBulkState();
+                });
+            }
+
+            checkboxes.forEach(cb => cb.addEventListener('change', updateBulkState));
+        </script>
+    }
+}
