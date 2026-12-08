@@ -42,17 +42,38 @@ public class HomeController : Controller
     [Authorize(Roles = AdminRoleName)]
     public async Task<IActionResult> Index()
     {
-        var users = await this.userManager.Users.ToListAsync();
+        var users = await this.userManager.Users
+            .OrderBy(u => u.Email)
+            .ToListAsync();
+
+        var teamsList = await this.dbContext.Teams
+            .AsNoTracking()
+            .Select(t => new { t.Name, t.MentorUserId, t.ContactEmail })
+            .ToListAsync();
+
+        var submissionCounts = await this.dbContext.CodeSubmissions
+            .AsNoTracking()
+            .GroupBy(s => s.UserId)
+            .Select(g => new { UserId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.UserId, x => x.Count);
+
         var model = new List<UserRoleViewModel>();
 
         foreach (var user in users)
         {
+            var team = teamsList.FirstOrDefault(t =>
+                t.MentorUserId == user.Id ||
+                (!string.IsNullOrEmpty(user.Email) && string.Equals(t.ContactEmail, user.Email, StringComparison.OrdinalIgnoreCase)));
+
             model.Add(new UserRoleViewModel
             {
                 UserId = user.Id,
                 Email = user.Email ?? string.Empty,
                 FullName = $"{user.FirstName} {user.LastName}".Trim(),
                 Organization = user.Organization,
+                EmailConfirmed = user.EmailConfirmed,
+                TeamName = team?.Name,
+                SubmissionsCount = submissionCounts.TryGetValue(user.Id, out int cnt) ? cnt : 0,
                 IsAdmin = await this.userManager.IsInRoleAsync(user, AdminRoleName),
                 IsJudge = await this.userManager.IsInRoleAsync(user, JudgeRoleName)
             });
@@ -66,6 +87,40 @@ public class HomeController : Controller
         ViewBag.SubmissionsCount = await this.dbContext.CodeSubmissions.CountAsync();
 
         return View(model);
+    }
+
+    [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteUser(string userId)
+    {
+        var user = await this.userManager.FindByIdAsync(userId);
+        if (user == null)
+        {
+            return NotFound();
+        }
+
+        if (await this.userManager.IsInRoleAsync(user, AdminRoleName))
+        {
+            TempData["ErrorMessage"] = "Не можете да изтриете администраторски акаунт.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var userSubmissions = await this.dbContext.CodeSubmissions
+            .Where(s => s.UserId == userId)
+            .ToListAsync();
+        if (userSubmissions.Any())
+        {
+            this.dbContext.CodeSubmissions.RemoveRange(userSubmissions);
+            await this.dbContext.SaveChangesAsync();
+        }
+
+        var result = await this.userManager.DeleteAsync(user);
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded
+            ? $"Потребителят {user.Email} беше изтрит успешно."
+            : "Възникна грешка при изтриването на потребителя.";
+
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
