@@ -55,8 +55,8 @@
                 </div>
                 <div class="col-md-4">
                     <div class="btn-group btn-group-sm" role="group">
-                        <button type="button" class="btn btn-outline-info text-dark fw-bold" onclick="setAllLanguages('1')">Направи всички SQL</button>
-                        <button type="button" class="btn btn-outline-primary fw-bold" onclick="setAllLanguages('0')">Направи всички C#</button>
+                        <button type="button" class="btn btn-outline-info text-dark fw-bold" onclick="setAllLanguages('SQL')">Направи всички SQL</button>
+                        <button type="button" class="btn btn-outline-primary fw-bold" onclick="setAllLanguages('C#')">Направи всички C#</button>
                     </div>
                 </div>
                 <div class="col-md-4">
@@ -147,8 +147,16 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
-        function setAllLanguages(val) {
-            document.querySelectorAll('.problem-lang-select').forEach(sel => sel.value = val);
+        function setAllLanguages(targetLabel) {
+            document.querySelectorAll('.problem-lang-select').forEach(sel => {
+                const match = Array.from(sel.options).find(opt =>
+                    opt.text.trim().toUpperCase().includes(targetLabel.toUpperCase())
+                );
+                if (match) {
+                    sel.value = match.value;
+                    sel.dispatchEvent(new Event('change'));
+                }
+            });
         }
     </script>
 }
