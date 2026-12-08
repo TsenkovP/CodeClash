@@ -1,7 +1,8 @@
-using Microsoft.AspNetCore.HttpOverrides;
 using CodeClash.Hubs;
 using CodeClash.Data;
 using CodeClash.Data.Models;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using CodeClash.Services.Data;
@@ -17,6 +18,18 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 builder.Services.AddSignalR();
 
+// Постоянна директория за данни и DataProtection ключове в Azure App Service (/home/site/data)
+string persistentDataDir = Directory.Exists("/home/site") && !OperatingSystem.IsMacOS()
+    ? "/home/site/data"
+    : AppContext.BaseDirectory;
+Directory.CreateDirectory(persistentDataDir);
+
+var keysDir = Path.Combine(persistentDataDir, "keys");
+Directory.CreateDirectory(keysDir);
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(keysDir))
+    .SetApplicationName("CodeClash");
+
 var sqlServerConn = builder.Configuration.GetConnectionString("DefaultConnection");
 var hasRealSqlServer = !string.IsNullOrWhiteSpace(sqlServerConn) &&
                        !sqlServerConn.Contains("Server=(localdb)", StringComparison.OrdinalIgnoreCase) &&
@@ -30,7 +43,9 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
     if (useSqlite)
     {
-        var sqlitePath = Directory.Exists("/tmp") && !OperatingSystem.IsMacOS() ? "/tmp/CodeClash.db" : "CodeClash.db";
+        var sqlitePath = Directory.Exists("/home/site") && !OperatingSystem.IsMacOS()
+            ? Path.Combine(persistentDataDir, "CodeClash.db")
+            : "CodeClash.db";
         options.UseSqlite($"Data Source={sqlitePath}");
     }
     else
@@ -51,8 +66,8 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
 
-var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
-var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+var googleClientId = builder.Configuration["Authentication:Google:ClientId"]?.Trim();
+var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]?.Trim();
 if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
 {
     builder.Services.AddAuthentication()
@@ -61,6 +76,8 @@ if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(goo
             options.ClientId = googleClientId;
             options.ClientSecret = googleClientSecret;
             options.CallbackPath = "/signin-google";
+            options.SignInScheme = IdentityConstants.ExternalScheme;
+            options.SaveTokens = true;
         });
 }
 
@@ -122,6 +139,7 @@ var forwardedOptions = new ForwardedHeadersOptions
 forwardedOptions.KnownNetworks.Clear();
 forwardedOptions.KnownProxies.Clear();
 app.UseForwardedHeaders(forwardedOptions);
+
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
