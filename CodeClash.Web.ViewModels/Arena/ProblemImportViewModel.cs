@@ -35,8 +35,7 @@ public class ImportedProblemItemViewModel
 
     public string? SampleInput { get; set; }
 
-    [Required(ErrorMessage = "Добавете очакван изход за примерен тест.")]
-    public string SampleExpectedOutput { get; set; } = string.Empty;
+    public string? SampleExpectedOutput { get; set; }
 
     public string? HiddenInput { get; set; }
 

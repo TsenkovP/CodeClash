@@ -173,7 +173,7 @@ public class ArenaService : IArenaService
         problem.TestCases.Add(new ProblemTestCase
         {
             Input = model.SampleInput ?? string.Empty,
-            ExpectedOutput = model.SampleExpectedOutput,
+            ExpectedOutput = model.SampleExpectedOutput ?? string.Empty,
             IsSample = true
         });
 

@@ -35,7 +35,7 @@ public class CodingProblemFormModel
 
     [Required(ErrorMessage = "Добавете очаквания изход за Тест 1.")]
     [Display(Name = "Очакван Изход (Test 1)")]
-    public string SampleExpectedOutput { get; set; } = null!;
+    public string? SampleExpectedOutput { get; set; } = null!;
 
     [Display(Name = "Скрит Тест Вход (Test 2 - по избор)")]
     public string? HiddenInput { get; set; }

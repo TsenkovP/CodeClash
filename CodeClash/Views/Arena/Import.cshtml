@@ -120,7 +120,7 @@
                             <textarea asp-for="Problems[i].SampleInput" class="form-control font-monospace small" rows="3"></textarea>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label fw-bold">Очакван изход *</label>
+                            <label class="form-label">Очакван изход <span class="text-muted fw-normal">(по избор)</span></label>
                             <textarea asp-for="Problems[i].SampleExpectedOutput" class="form-control font-monospace small" rows="3"></textarea>
                             <span asp-validation-for="Problems[i].SampleExpectedOutput" class="text-danger"></span>
                         </div>
