@@ -13,4 +13,5 @@ public interface ISmartTestService
     bool DeleteTest(int testId);
     Task<SmartTestCreateViewModel> ParseTestFromDocumentAsync(Stream stream, string fileName);
     byte[] GenerateSampleTestDocxTemplate();
+    bool UpdateAttemptQuestionScore(string attemptId, int questionNumber, int newPoints);
 }

@@ -87,6 +87,19 @@
                     <strong>Обяснение:</strong> @q.Explanation
                 </div>
             }
+
+            @if (User.IsInRole(AdminRoleName) || User.IsInRole(JudgeRoleName))
+            {
+                <form asp-action="UpdateQuestionScore" method="post" class="mt-3 pt-2 border-top d-flex align-items-center gap-2 flex-wrap">
+                    <input type="hidden" name="attemptId" value="@Model.AttemptId" />
+                    <input type="hidden" name="questionNumber" value="@q.Number" />
+                    <span class="small fw-semibold text-primary">Оценка от проверяващ:</span>
+                    <input type="number" name="newPoints" value="@q.EarnedPoints" min="0" max="@q.MaxPoints"
+                           class="form-control form-control-sm font-monospace" style="width: 75px;" />
+                    <span class="small text-muted">/ @q.MaxPoints т.</span>
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Запази точките</button>
+                </form>
+            }
         </div>
     </div>
 }

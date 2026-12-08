@@ -1,0 +1,69 @@
+@model IEnumerable<CodeClash.Web.ViewModels.SmartTest.SmartTestResultViewModel>
+@{
+    ViewData["Title"] = "Проверка на тестове (Проверяващ)";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+        <span class="badge bg-warning text-dark mb-2">Панел на Проверяващ (Judge / Administrator)</span>
+        <h2 class="fw-bold mb-1">Проверка и оценяване на предадени тестове</h2>
+        <p class="text-muted mb-0">Прегледайте предадените тестове, коригирайте точките на отворените въпроси или проверете код в Арената</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-area="Admin" asp-controller="Home" asp-action="Submissions" class="btn btn-outline-primary">
+            Проверка на код (Арена)
+        </a>
+        <a asp-action="Index" class="btn btn-outline-secondary">Към тестовете</a>
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="card bg-white p-5 text-center">
+        <h5 class="fw-bold mb-2">Все още няма предадени тестове за проверка</h5>
+        <p class="text-muted mb-3">Когато учениците решат тест от секция „Тестове (SmartTest)“, техните отговори ще се появят тук.</p>
+        <div>
+            <a asp-action="Index" class="btn btn-primary">Отвори списъка с тестове</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="table-responsive bg-white">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Протокол</th>
+                    <th>Участник</th>
+                    <th>Тест</th>
+                    <th>Точки</th>
+                    <th>Успеваемост</th>
+                    <th>Оценка</th>
+                    <th>Дата</th>
+                    <th class="text-end">Действие</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td class="font-monospace small">#@r.AttemptId</td>
+                        <td class="fw-semibold">@r.StudentName</td>
+                        <td>@r.TestTitle</td>
+                        <td class="font-monospace"><strong>@r.EarnedPoints</strong> / @r.MaxPoints т.</td>
+                        <td>@r.Percentage.ToString("F1")%</td>
+                        <td>
+                            <span class="badge @(r.BulgarianGrade >= 5.50 ? "bg-success" : (r.BulgarianGrade >= 4.00 ? "bg-primary" : (r.BulgarianGrade >= 3.00 ? "bg-warning text-dark" : "bg-danger")))">
+                                @r.BulgarianGrade.ToString("F2")
+                            </span>
+                        </td>
+                        <td class="small text-muted">@r.SubmittedOn.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="text-end">
+                            <a asp-action="Result" asp-route-id="@r.AttemptId" class="btn btn-sm btn-primary">Провери / Оцени</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

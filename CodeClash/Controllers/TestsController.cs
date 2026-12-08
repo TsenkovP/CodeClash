@@ -66,6 +66,26 @@ public class TestsController : Controller
 
     [HttpGet]
     [Authorize(Roles = AdminRoleName + "," + JudgeRoleName)]
+    public IActionResult Review()
+    {
+        var results = this.smartTestService.GetRecentResults(100);
+        return View(results);
+    }
+
+    [HttpPost]
+    [Authorize(Roles = AdminRoleName + "," + JudgeRoleName)]
+    [ValidateAntiForgeryToken]
+    public IActionResult UpdateQuestionScore(string attemptId, int questionNumber, int newPoints)
+    {
+        bool ok = this.smartTestService.UpdateAttemptQuestionScore(attemptId, questionNumber, newPoints);
+        TempData[ok ? "SuccessMessage" : "ErrorMessage"] = ok
+            ? $"Точките за въпрос №{questionNumber} бяха обновени успешно."
+            : "Неуспешно обновяване на оценката.";
+        return RedirectToAction(nameof(Result), new { id = attemptId });
+    }
+
+    [HttpGet]
+    [Authorize(Roles = AdminRoleName + "," + JudgeRoleName)]
     public IActionResult Import()
     {
         return View();

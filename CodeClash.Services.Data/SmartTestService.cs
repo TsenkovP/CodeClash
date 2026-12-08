@@ -291,12 +291,34 @@ public class SmartTestService : ISmartTestService
         return res;
     }
 
-    public IEnumerable<SmartTestResultViewModel> GetRecentResults(int count = 20)
+    public IEnumerable<SmartTestResultViewModel> GetRecentResults(int count = 50)
     {
         return ResultsStore.Values
             .OrderByDescending(r => r.SubmittedOn)
             .Take(count)
             .ToList();
+    }
+
+    public bool UpdateAttemptQuestionScore(string attemptId, int questionNumber, int newPoints)
+    {
+        if (!ResultsStore.TryGetValue(attemptId, out var attempt))
+        {
+            return false;
+        }
+
+        var qRes = attempt.QuestionResults.FirstOrDefault(q => q.Number == questionNumber);
+        if (qRes == null)
+        {
+            return false;
+        }
+
+        qRes.EarnedPoints = Math.Clamp(newPoints, 0, qRes.MaxPoints);
+        attempt.EarnedPoints = attempt.QuestionResults.Sum(q => q.EarnedPoints);
+        attempt.Percentage = attempt.MaxPoints > 0
+            ? Math.Round((double)attempt.EarnedPoints / attempt.MaxPoints * 100.0, 1)
+            : 0;
+        attempt.BulgarianGrade = ComputeBulgarianGrade(attempt.Percentage);
+        return true;
     }
 
     public int CreateTest(SmartTestCreateViewModel model)
@@ -318,10 +340,10 @@ public class SmartTestService : ISmartTestService
             {
                 var opts = new List<string>
                 {
-                    q.OptionA?.Trim() ?? "Вариант A",
-                    q.OptionB?.Trim() ?? "Вариант B",
-                    q.OptionC?.Trim() ?? "Вариант C",
-                    q.OptionD?.Trim() ?? "Вариант D"
+                    q.OptionA?.Trim() ?? "Вариант А",
+                    q.OptionB?.Trim() ?? "Вариант Б",
+                    q.OptionC?.Trim() ?? "Вариант В",
+                    q.OptionD?.Trim() ?? "Вариант Г"
                 };
 
                 entity.Questions.Add(new SmartQuestionEntity
@@ -421,7 +443,24 @@ public class SmartTestService : ISmartTestService
         using var pdf = PdfDocument.Open(ms);
         foreach (var page in pdf.GetPages())
         {
-            sb.AppendLine(page.Text);
+            // Групираме думите по Y-координата, за да запазим реалните нови редове от PDF документа
+            var words = page.GetWords().ToList();
+            if (words.Count > 0)
+            {
+                var lines = words
+                    .GroupBy(w => Math.Round(w.BoundingBox.Bottom / 4.0) * 4.0)
+                    .OrderByDescending(g => g.Key);
+
+                foreach (var lineGroup in lines)
+                {
+                    var lineText = string.Join(" ", lineGroup.OrderBy(w => w.BoundingBox.Left).Select(w => w.Text));
+                    sb.AppendLine(lineText);
+                }
+            }
+            else
+            {
+                sb.AppendLine(page.Text);
+            }
             sb.AppendLine();
         }
         return sb.ToString();
@@ -467,12 +506,24 @@ public class SmartTestService : ISmartTestService
     {
         string normalized = rawText.Replace("\r\n", "\n").Replace("\r", "\n");
 
+        // Реконструираме нови редове преди заглавия и ключови секции, в случай че PDF екстрактът е слял редовете
+        normalized = Regex.Replace(normalized, @"(?i)(ПРИЛОЖЕНИЕ ЗА УЧИТЕЛЯ|КЛЮЧ С ВЕРНИТЕ ОТГОВОРИ|ЛИСТ ЗА ОТГОВОРИ НА УЧЕНИКА)", "\n$1");
+        normalized = Regex.Replace(normalized, @"(Страница\s+\d+\s+от\s+\d+)", "\n$1\n");
+        normalized = Regex.Replace(normalized, @"(Учебна програма по Информатика[^\n]*)", "\n$1\n");
+        normalized = Regex.Replace(normalized, @"(ИНФОРМАТИКА\s+\d+\.\s*КЛАС\s+ТЕСТ:[^\n]*)", "\n$1\n");
+
         // 1. Извличане на заглавие и време за работа
         string title = $"SmartTest: {fallbackTitle}";
-        var titleMatch = Regex.Match(normalized, @"(?m)^(?:ТЕСТ|TEST)\s*:\s*(.+)$", RegexOptions.IgnoreCase);
+        var titleMatch = Regex.Match(normalized, @"(?:ТЕСТ|TEST)\s*:\s*([^\n]+)", RegexOptions.IgnoreCase);
         if (titleMatch.Success)
         {
-            title = titleMatch.Groups[1].Value.Trim();
+            string candidateTitle = titleMatch.Groups[1].Value.Trim();
+            int cutIdx = candidateTitle.IndexOf("Име на ученика", StringComparison.OrdinalIgnoreCase);
+            if (cutIdx > 0) candidateTitle = candidateTitle[..cutIdx].Trim();
+            if (!string.IsNullOrWhiteSpace(candidateTitle))
+            {
+                title = candidateTitle;
+            }
         }
 
         int duration = 30;
@@ -500,11 +551,14 @@ public class SmartTestService : ISmartTestService
         }
 
         // Почистване на колонтитули от PDF страници
-        questionsPart = Regex.Replace(questionsPart, @"(?m)^Страница\s+\d+\s+от\s+\d+\s*$", "");
-        questionsPart = Regex.Replace(questionsPart, @"(?m)^Учебна програма по Информатика.*$", "");
-        questionsPart = Regex.Replace(questionsPart, @"(?m)^ИНФОРМАТИКА\s+\d+\.\s*КЛАС\s+ТЕСТ:.*$", "");
+        questionsPart = Regex.Replace(questionsPart, @"(?m)^.*Страница\s+\d+\s+от\s+\d+.*$", "");
+        questionsPart = Regex.Replace(questionsPart, @"(?m)^.*Учебна програма по Информатика.*$", "");
+        questionsPart = Regex.Replace(questionsPart, @"(?m)^.*ИНФОРМАТИКА\s+\d+\.\s*КЛАС\s+ТЕСТ:.*$", "");
 
-        // 3. Извличане на ключа с верните отговори (Номер -> (буква/отговор, обосновка))
+        // Гарантираме нов ред преди всеки номер на въпрос (1. , 2. , ... 99. ) след край на изречение/вариант
+        questionsPart = Regex.Replace(questionsPart, @"(?<=[\.\?\)\];\n])\s+(\d{1,2})\.\s+(?=[А-ЯA-Z„""])", "\n$1. ");
+
+        // 3. Извличане на ключа с верните отговори
         var answerKey = ParseAnswerKey(answerKeyPart);
 
         // 4. Разделяне на въпросите по номерация: "1. ...", "2. ..."
@@ -543,13 +597,12 @@ public class SmartTestService : ISmartTestService
             return map;
         }
 
-        // Поддържа табличен формат от Word/PDF: "1 | В | Тема | Обосновка" или "1 В Обосновка"
         var lines = keySection.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         for (int i = 0; i < lines.Length; i++)
         {
             string line = lines[i].Trim();
 
-            // Вариант А: На един ред "1 | В | Тема | Обосновка" или "1 В Тема..."
+            // Вариант А: "1 | В | Тема | Обосновка" или "1 В Тема..."
             var m = Regex.Match(line, @"^(\d{1,2})\s*(?:\|\s*)?([АБВГABCΓ]|[^\s|]+)\s*(?:\|\s*(.*))?$");
             if (m.Success && int.TryParse(m.Groups[1].Value, out int num) && num >= 1 && num <= 100)
             {
@@ -559,7 +612,7 @@ public class SmartTestService : ISmartTestService
                 continue;
             }
 
-            // Вариант Б (често при PDF извличане на таблица): номерът е сам на ред "1", на следващия ред е "| В" или "В"
+            // Вариант Б (таблица в PDF): номерът е сам на ред "1", на следващия ред е "| В" или "В"
             if (int.TryParse(line, out int loneNum) && loneNum >= 1 && loneNum <= 100 && i + 1 < lines.Length)
             {
                 string nextLine = lines[i + 1].Trim().TrimStart('|').Trim();
@@ -583,13 +636,13 @@ public class SmartTestService : ISmartTestService
         string block,
         Dictionary<int, (string Answer, string Explanation)> answerKey)
     {
-        // Намираме маркерите за варианти А), Б), В), Г) (включително латински A), B), C), Γ) или счупен символ като " ) myCar.Drive(100);")
         string cleaned = Regex.Replace(block, @"\[\s*\]", " ");
         cleaned = Regex.Replace(cleaned, @"(?m)^\s*\[\s*$", " ");
         cleaned = Regex.Replace(cleaned, @"(?m)^\s*\]\s*$", " ");
 
         // Нормализираме случай от PDF като "[ ] \n ) myCar.Drive(100);" -> "Г) myCar.Drive(100);"
         cleaned = Regex.Replace(cleaned, @"(?m)^\s*\)\s+", "Г) ");
+        cleaned = Regex.Replace(cleaned, @"\s+\)\s+(?=myCar)", "\nГ) ");
 
         var optRegex = new Regex(@"(?:^|\n|\s)([АБВГABCΓ])\)\s*", RegexOptions.Multiline);
         var optMatches = optRegex.Matches(cleaned);
@@ -641,7 +694,7 @@ public class SmartTestService : ISmartTestService
             };
         }
 
-        // Ако няма варианти A/B/C/D -> въпрос с отворен отговор
+        // Въпрос с отворен отговор
         string openText = cleaned;
         string expectedOpen = keyEntry.Answer ?? string.Empty;
 

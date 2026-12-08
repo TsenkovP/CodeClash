@@ -41,6 +41,12 @@
                     <li class="nav-item">
                         <a class="nav-link cc-nav-link" asp-area="" asp-controller="Tests" asp-action="Index">Тестове (SmartTest)</a>
                     </li>
+                    @if (User.IsInRole(AdminRoleName) || User.IsInRole(JudgeRoleName))
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link cc-nav-link fw-semibold text-warning" asp-area="" asp-controller="Tests" asp-action="Review">Проверка</a>
+                        </li>
+                    }
                     @if (User.IsInRole(AdminRoleName))
                     {
                         <li class="nav-item">

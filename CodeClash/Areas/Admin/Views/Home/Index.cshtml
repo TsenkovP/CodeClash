@@ -61,7 +61,7 @@
         <select id="adminUserRoleFilter" class="form-select form-select-sm" style="width: auto;">
             <option value="all">Всички роли</option>
             <option value="Administrator">Administrator</option>
-            <option value="Judge">Judge</option>
+            <option value="Judge">Judge (Проверяващ)</option>
             <option value="User">User</option>
         </select>
     </div>
@@ -108,7 +108,7 @@
                     </td>
                     <td>
                         @if (user.IsAdmin) { <span class="badge bg-danger">Administrator</span> }
-                        @if (user.IsJudge) { <span class="badge bg-primary">Judge</span> }
+                        @if (user.IsJudge) { <span class="badge bg-primary">Judge (Проверяващ)</span> }
                         @if (!user.IsAdmin && !user.IsJudge) { <span class="badge bg-secondary">User</span> }
                     </td>
                     <td class="text-end text-nowrap">
@@ -119,7 +119,7 @@
                                 <select name="selectedRole" class="form-select form-select-sm" style="width: auto;"
                                         onchange="this.form.submit()" aria-label="Избор на роля">
                                     <option value="User" selected="@(!user.IsAdmin && !user.IsJudge)">User</option>
-                                    <option value="Judge" selected="@(!user.IsAdmin && user.IsJudge)">Judge</option>
+                                    <option value="Judge" selected="@(!user.IsAdmin && user.IsJudge)">Judge (Проверяващ)</option>
                                     <option value="Administrator" selected="@(user.IsAdmin)">Administrator</option>
                                 </select>
                             </form>
