@@ -3,32 +3,29 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
 
-<ul class="navbar-nav">
+<div class="cc-user-actions d-flex align-items-center gap-2 mt-2 mt-lg-0 text-nowrap">
     @if (SignInManager.IsSignedIn(User))
     {
         var currentUser = await UserManager.GetUserAsync(User);
-        string displayName = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FirstName)
-            ? $"{currentUser.FirstName} {currentUser.LastName}"
-            : User.Identity?.Name ?? "Потребител";
+        string shortName = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FirstName)
+            ? currentUser.FirstName.Trim()
+            : (User.Identity?.Name?.Split('@')[0] ?? "Профил");
+        string initial = shortName.Length > 0 ? shortName[..1].ToUpperInvariant() : "U";
 
-        <li class="nav-item">
-            <a class="nav-link text-dark fw-semibold" asp-area="Identity" asp-page="/Account/Manage/Index" title="Профил">
-                Здравей, @displayName!
-            </a>
-        </li>
-        <li class="nav-item">
-            <form class="form-inline" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
-                <button type="submit" class="nav-link btn btn-link text-danger">Изход</button>
-            </form>
-        </li>
+        <a class="cc-user-chip text-decoration-none" asp-area="Identity" asp-page="/Account/Manage/Index" title="Управление на профила">
+            <span class="cc-user-avatar">@initial</span>
+            <span class="cc-user-name">@shortName</span>
+        </a>
+        <form class="d-inline m-0" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
+            <button type="submit" class="cc-logout-btn" title="Изход от профила">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                <span>Изход</span>
+            </button>
+        </form>
     }
     else
     {
-        <li class="nav-item">
-            <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Register">Регистрация</a>
-        </li>
-        <li class="nav-item">
-            <a class="nav-link btn btn-outline-primary btn-sm ms-2 px-3" asp-area="Identity" asp-page="/Account/Login">Вход</a>
-        </li>
+        <a class="cc-pill-link text-decoration-none" asp-area="Identity" asp-page="/Account/Register">Регистрация</a>
+        <a class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold text-nowrap" asp-area="Identity" asp-page="/Account/Login">Вход</a>
     }
-</ul>
+</div>

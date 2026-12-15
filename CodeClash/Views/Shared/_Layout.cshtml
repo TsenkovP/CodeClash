@@ -1,3 +1,8 @@
+@{
+    string currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    string currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    string currentArea = ViewContext.RouteData.Values["area"]?.ToString() ?? string.Empty;
+}
 <!DOCTYPE html>
 <html lang="bg">
 <head>
@@ -14,47 +19,81 @@
 </head>
 <body class="d-flex flex-column min-vh-100">
 <header class="sticky-top">
-    <nav class="navbar navbar-expand-lg navbar-light cc-navbar mb-4">
+    <nav class="navbar navbar-expand-lg navbar-light cc-navbar-modern mb-4">
         <div class="container">
-            <a class="navbar-brand d-flex align-items-center gap-2 fs-4" asp-area="" asp-controller="Home" asp-action="Index">
-                <img src="~/images/logo.svg" alt="CodeClash Logo" width="34" height="34" />
-                <span class="cc-brand-text">CodeClash</span>
+            <a class="navbar-brand d-flex align-items-center gap-2 text-nowrap me-lg-3" asp-area="" asp-controller="Home" asp-action="Index">
+                <span class="cc-brand-icon-wrap">
+                    <img src="~/images/logo.svg" alt="CodeClash Logo" width="28" height="28" />
+                </span>
+                <span class="cc-brand-text fs-5">CodeClash</span>
             </a>
-            <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+
+            <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbarContent" aria-controls="mainNavbarContent"
                     aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
-            <div class="navbar-collapse collapse d-lg-inline-flex justify-content-between">
-                <ul class="navbar-nav align-items-lg-center flex-grow-1 ms-lg-3 gap-1">
-                    <li class="nav-item">
-                        <a class="nav-link cc-nav-link" asp-area="" asp-controller="Competitions" asp-action="Index">Състезания</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link cc-nav-link" asp-area="" asp-controller="Team" asp-action="Index">Отбори</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link cc-nav-link fw-semibold text-primary" asp-area="" asp-controller="Leaderboard" asp-action="Index">Класиране</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link cc-nav-link cc-nav-arena" asp-area="" asp-controller="Arena" asp-action="Index">Арена (C# / SQL)</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link cc-nav-link" asp-area="" asp-controller="Tests" asp-action="Index">Тестове (SmartTest)</a>
-                    </li>
-                    @if (User.IsInRole(AdminRoleName) || User.IsInRole(JudgeRoleName))
-                    {
+
+            <div class="collapse navbar-collapse" id="mainNavbarContent">
+                <div class="d-lg-flex align-items-center justify-content-between w-100 gap-2">
+                    <ul class="navbar-nav cc-nav-dock mx-auto align-items-lg-center">
                         <li class="nav-item">
-                            <a class="nav-link cc-nav-link fw-semibold text-warning" asp-area="" asp-controller="Tests" asp-action="Review">Проверка</a>
+                            <a class="nav-link cc-pill-link @(currentArea == "" && currentController == "Competitions" ? "active" : "")"
+                               asp-area="" asp-controller="Competitions" asp-action="Index">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                                <span>Състезания</span>
+                            </a>
                         </li>
-                    }
-                    @if (User.IsInRole(AdminRoleName))
-                    {
                         <li class="nav-item">
-                            <a class="nav-link cc-nav-link cc-nav-admin" asp-area="Admin" asp-controller="Home" asp-action="Index">Админ панел</a>
+                            <a class="nav-link cc-pill-link @(currentArea == "" && currentController == "Team" ? "active" : "")"
+                               asp-area="" asp-controller="Team" asp-action="Index">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                <span>Отбори</span>
+                            </a>
                         </li>
-                    }
-                </ul>
-                <partial name="_LoginPartial" />
+                        <li class="nav-item">
+                            <a class="nav-link cc-pill-link @(currentArea == "" && currentController == "Leaderboard" ? "active" : "")"
+                               asp-area="" asp-controller="Leaderboard" asp-action="Index">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                                <span>Класиране</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link cc-pill-link cc-pill-arena @(currentArea == "" && currentController == "Arena" ? "active" : "")"
+                               asp-area="" asp-controller="Arena" asp-action="Index">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                                <span>Арена</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link cc-pill-link @(currentArea == "" && currentController == "Tests" && currentAction != "Review" ? "active" : "")"
+                               asp-area="" asp-controller="Tests" asp-action="Index">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                                <span>Тестове</span>
+                            </a>
+                        </li>
+                        @if (User.IsInRole(AdminRoleName) || User.IsInRole(JudgeRoleName))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link cc-pill-link cc-pill-review @(currentArea == "" && currentController == "Tests" && currentAction == "Review" ? "active" : "")"
+                                   asp-area="" asp-controller="Tests" asp-action="Review">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                    <span>Проверка</span>
+                                </a>
+                            </li>
+                        }
+                        @if (User.IsInRole(AdminRoleName))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link cc-pill-link cc-pill-admin @(currentArea == "Admin" ? "active" : "")"
+                                   asp-area="Admin" asp-controller="Home" asp-action="Index">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                    <span>Админ</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                    <partial name="_LoginPartial" />
+                </div>
             </div>
         </div>
     </nav>
