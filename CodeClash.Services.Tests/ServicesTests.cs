@@ -123,4 +123,43 @@ public class ServicesTests
         Assert.That(leaderboard[1].TeamName, Is.EqualTo("Alpha"));
         Assert.That(leaderboard[1].Score, Is.EqualTo(85.0));
     }
+
+    [Test]
+    public async Task UpdateAsync_ShouldModifyTeamDetails()
+    {
+        var comp = new CodeClash.Data.Models.Competition
+        {
+            Title = "Тест Състезание",
+            Description = "Описание",
+            EventDate = DateTime.UtcNow.AddDays(5),
+            MaxTeamMembers = 4,
+            IsOpenForRegistration = true
+        };
+        await this.dbContext.Competitions.AddAsync(comp);
+        await this.dbContext.SaveChangesAsync();
+
+        var service = new CodeClash.Services.Data.TeamService(this.dbContext);
+        int createdId = await service.CreateAsync(new CodeClash.Web.ViewModels.Teams.TeamFormModel
+        {
+            Name = "Начален Отбор",
+            MentorName = "Георги Димитров",
+            ContactEmail = "initial@pmgbs.com",
+            CompetitionId = comp.Id
+        }, "mentor-1");
+
+        bool updated = await service.UpdateAsync(createdId, new CodeClash.Web.ViewModels.Teams.TeamFormModel
+        {
+            Name = "Обновен Отбор Бургас",
+            MentorName = "Иван Петров",
+            ContactEmail = "updated@pmgbs.com",
+            CompetitionId = comp.Id
+        });
+
+        var details = await service.GetDetailsAsync(createdId);
+        Assert.That(updated, Is.True);
+        Assert.That(details, Is.Not.Null);
+        Assert.That(details!.Name, Is.EqualTo("Обновен Отбор Бургас"));
+        Assert.That(details.MentorName, Is.EqualTo("Иван Петров"));
+        Assert.That(details.ContactEmail, Is.EqualTo("updated@pmgbs.com"));
+    }
 }

@@ -1,0 +1,53 @@
+@model TeamFormModel
+@{
+    ViewData["Title"] = "Редакция на отбор";
+    int teamId = ViewBag.TeamId ?? 0;
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card bg-white p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="fw-bold mb-0">Редакция на отбор</h3>
+                <a asp-action="Details" asp-route-id="@teamId" class="btn btn-sm btn-outline-secondary">← Назад</a>
+            </div>
+
+            <form asp-action="Edit" asp-route-id="@teamId" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="CompetitionId" class="form-label fw-semibold">Състезание</label>
+                    <select asp-for="CompetitionId" asp-items="ViewBag.Competitions" class="form-select"></select>
+                    <span asp-validation-for="CompetitionId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Name" class="form-label fw-semibold">Име на отбора</label>
+                    <input asp-for="Name" class="form-control" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="MentorName" class="form-label fw-semibold">Име на ръководител / ментор</label>
+                    <input asp-for="MentorName" class="form-control" />
+                    <span asp-validation-for="MentorName" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="ContactEmail" class="form-label fw-semibold">Имейл за контакт</label>
+                    <input asp-for="ContactEmail" class="form-control" />
+                    <span asp-validation-for="ContactEmail" class="text-danger small"></span>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary px-4">Запази промените</button>
+                    <a asp-action="Details" asp-route-id="@teamId" class="btn btn-outline-secondary">Отказ</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -8,7 +8,7 @@
 
 🌐 **Работеща уеб версия (Live Demo):** [https://codeclash-burgas-ewambtb9b7bhccgr.swedencentral-01.azurewebsites.net](https://codeclash-burgas-ewambtb9b7bhccgr.swedencentral-01.azurewebsites.net)
 
-**CodeClash** е уеб платформа за организиране и провеждане на състезания по програмиране, хакатони и ИТ олимпиади. Приложението управлява цялостния състезателен процес: регистрация с имейл или Google акаунт, обявяване на събития с таймер, регистрация на ученически отбори, решаване на задачи по C# и SQL в реално време, автоматично оценяване, предаване на GitHub проекти, преглед на код от жури, класиране на живо чрез SignalR и генериране на PDF грамоти и протоколи.
+**CodeClash** е уеб платформа за организиране и провеждане на състезания по програмиране, хакатони, теоретични тестове и ИТ олимпиади. Приложението управлява цялостния състезателен и изпитен процес: регистрация с имейл или Google акаунт, обявяване на събития с таймер, регистрация и редакция на ученически отбори, решаване на задачи по C# и SQL в реално време, електронни тестове (**SmartTest**) с импорт от `.pdf`/`.docx`, предаване на GitHub проекти, преглед и оценяване от проверяващи/жури, класиране на живо чрез SignalR и генериране на PDF грамоти и протоколи.
 
 ---
 
@@ -16,10 +16,10 @@
 
 - **Платформа:** .NET 9 (ASP.NET Core MVC & Razor Pages)
 - **Идентичност и сигурност:** ASP.NET Core Identity, Google OAuth 2.0, Persistent Data Protection Keys
-- **ORM и База данни:** Entity Framework Core (SQLite с постоянно съхранение `/home/site/data` в Azure / Microsoft SQL Server)
+- **ORM и База данни:** Entity Framework Core с миграции (`CodeClash.Data/Migrations`) — Microsoft SQL Server (`Server=127.0.0.1,1433;Database=CodeClashDb`) и автоматичен SQLite fallback за разработка/облак
 - **Комуникация в реално време:** ASP.NET Core SignalR
 - **Изпълнение и проверка на код:** Roslyn (`Microsoft.CodeAnalysis.CSharp`) за C# и `Microsoft.Data.Sqlite` (in-memory) с T-SQL съвместимост за SQL заявки
-- **Документи и импорт:** QuestPDF (PDF протоколи и грамоти), ClosedXML (Excel `.xlsx`), UglyToad.PdfPig & DocumentFormat.OpenXml (импорт на задачи от `.pdf` и `.docx` + примерни `.sql`/`.db` бази данни)
+- **Документи и импорт:** QuestPDF (PDF протоколи и грамоти), ClosedXML (Excel `.xlsx`), UglyToad.PdfPig & DocumentFormat.OpenXml (импорт на задачи и SmartTest тестове от `.pdf` и `.docx`)
 - **Потребителски интерфейс:** Bootstrap 5, Highlight.js, Custom CSS Micro-Cards
 - **CI/CD и Деплой:** GitHub Actions, Azure App Service & Docker
 
@@ -27,36 +27,33 @@
 
 ## 📌 Основни модули и функционалности
 
-### 1. Автентикация и потребителски профили (`Identity` & `Google OAuth 2.0`)
+### 1. Автентикация и управление на роли (`Identity` & `Google OAuth 2.0`)
 
-- **Вход и регистрация с Google:** Интегрирана поддръжка на Google OAuth 2.0 с автоматично създаване на потребителски профил, попълване на имена от Google акаунта и присвояване на роля `User`.
-- **Локална регистрация и управление на роли:** Персонализирани страници на български език за регистрация (с име, фамилия и училище/организация) и вход, както и управление на права (`Administrator`, `Judge`, `User`).
-- **Постоянни сесии и данни в облака:** Съхранение на SQLite базата данни и криптографските ключове (`DataProtection`) в постоянната директория `/home/site/data` на Azure App Service, гарантиращо запазване на потребителите, задачите и активните сесии при рестарт или нов деплой.
+- **Вход и регистрация с Google:** Интегрирана поддръжка на Google OAuth 2.0 с автоматично създаване на потребителски профил и присвояване на роля `User`.
+- **Роли и права:** Три нива на достъп — `Administrator` (пълен административен контрол), `Judge` / **Проверяващ** (проверка и оценяване на код и тестове) и `User` (участник/ментор).
+- **Постоянни сесии и данни в облака:** Съхранение на базата данни и криптографските ключове (`DataProtection`) в `/home/site/data` на Azure App Service.
 
 ### 2. Състезателна Арена (`Arena` — C# & SQL)
 
-- **Вграден компилатор и пясъчник (Sandbox):** Изпълнение на C# (.NET 9) и SQL заявки с изолирани примерни и скрити тестови случаи, ограничение по време и защита срещу опасни операции (`CodeSecurityValidator`).
-- **T-SQL към SQLite съвместимост:** Автоматична транслация на популярни T-SQL конструкции (`SELECT TOP N`, конкатенация с `+`) при проверка на ученически SQL заявки в изолираната in-memory база.
-- **Таймер и заключване на кръга:** Обратно броене в реално време и автоматично блокиране на предаването на решения след изтичане на крайния час (`EndDate`).
-- **Интелигентен импорт от документи и бази данни (`.pdf`, `.docx`, `.txt`, `.md` + `.sql`, `.db`, `.sqlite`):**
-  - Автоматично разделяне на многозадачни документи, пропускане на слайдове с решения (`Solution:`) и извличане на очакван изход от секции `Example` или референтни заявки.
-  - Качване на примерна база данни (`.sql` скрипт или `.db`/`.sqlite` файл) заедно с документа за автоматично инициализиране на таблиците и данните по всички SQL задачи, плюс вградена учебна база `SoftUni` и масово превключване на езика (`C#` / `SQL`) с един клик.
+- **Вграден компилатор и пясъчник (Sandbox):** Изпълнение на C# (.NET 9) и SQL заявки с примерни и скрити тестови случаи, защита срещу опасни операции (`CodeSecurityValidator`), търсене по заглавие и филтриране по език и статус.
+- **T-SQL към SQLite съвместимост:** Автоматична транслация на `SELECT TOP N`, конкатенация с `+` и ясна диагностика при грешка в схемата (`Setup SQL`).
+- **Интелигентен импорт от документи и бази данни (`.pdf`, `.docx`, `.txt`, `.md` + `.sql`, `.db`, `.sqlite`):** Автоматично разделяне на многозадачни документи, извличане на тестови случаи и зареждане на примерна база данни.
 
-### 3. Състезания (`Competitions`) и Отбори (`Teams`)
+### 3. Електронни тестове (`SmartTest` — Избираем и отворен отговор)
 
-- Пълен CRUD цикъл с начален и краен час (`EventDate`, `EndDate`), период за регистрация (`IsOpenForRegistration`) и лимит на членовете (`MaxTeamMembers`).
-- Регистрация на ученически отбори с ръководител/ментор, уникалност на името на отбора в рамките на състезанието и сървърна защита срещу записване в приключили събития.
+- **Комбинирани тестове:** Поддръжка на въпроси с избираем отговор (`SingleChoice`) и въпроси с отворен отговор (`OpenAnswer`) с таймер с обратно броене, автоматично предаване при изтичане на времето и моментално изчисляване на точки, процент и оценка по шестобалната система.
+- **Импорт на тестове от Word (`.docx`) и PDF (`.pdf`):** Автоматично разпознаване на заглавие, време за работа, въпроси с варианти `А, Б, В, Г`, отворени въпроси и секция **„КЛЮЧ С ВЕРНИТЕ ОТГОВОРИ“** с преглед преди публикуване.
+- **Панел за Проверяващ (`/Tests/Review`):** Преглед на всички предадени тестове и ръчна корекция на точките на въпросите от потребители с роля `Judge` (Проверяващ) или `Administrator`.
 
-### 4. Предадени проекти (`ProjectSubmissions`) и Админ Code Review
+### 4. Състезания (`Competitions`) и Отбори (`Teams`)
 
-- Прикачване на финален проект с валидиран GitHub URL адрес и проверка през GitHub REST API.
-- **Административен и жури панел (`/Admin` и `/Admin/Home/Submissions`):** Управление на ролите на журито, преглед на регистрираните потребители, филтриране на предадените решения по състезание, задача и статус, преглед на изходния код с оцветяване на синтаксиса (Highlight.js) и ръчна корекция на точките и обратната връзка.
+- Пълен CRUD цикъл върху състезанията с начален и краен час (`EventDate`, `EndDate`), период за регистрация и лимит на членовете (`MaxTeamMembers`).
+- Регистрация, добавяне на състезатели и редакция на отбори (`Team/Edit`) от ментора на отбора или администратор.
 
-### 5. Класиране на живо (`Leaderboard`), Протоколи и Грамоти
+### 5. Административен панел (`/Admin`), Класиране на живо (`SignalR`) и Грамоти
 
-- **SignalR Live Updates (`/hubs/leaderboard`):** Таблицата с класирането се обновява автоматично при всяко ново решение в Арената или оценка от жури без презареждане на страницата.
-- **Официален експорт:** Генериране на официални протоколи в **Excel (`.xlsx`)** и **PDF (`.pdf`)** с пълна поддръжка на кирилица.
-- **PDF Грамоти и верификация:** Автоматично издаване на персонални грамоти с уникален код за проверка (`/Leaderboard/Verify`).
+- **Админ панел:** Пълен списък на регистрираните потребители с търсачка и филтър по роля, смяна на роля (`User` / `Judge (Проверяващ)` / `Administrator`) само от администратор, изтриване на потребители и Code Review на предадените решения.
+- **SignalR Live Leaderboard (`/hubs/leaderboard`):** Автоматично обновяване на класирането в реално време, официален експорт в **Excel (`.xlsx`)** и **PDF (`.pdf`)** и издаване на персонални PDF грамоти с уникален код за проверка (`/Leaderboard/Verify`).
 
 ---
 
@@ -64,84 +61,63 @@
 
     CodeClash.sln
     ├── CodeClash/                  # ASP.NET Core MVC уеб приложение, Controllers, Areas/Admin, Areas/Identity, Hubs, Views
-    ├── CodeClash.Common/           # Общи константи, роли и изброими типове (ProblemLanguage, SubmissionStatus)
-    ├── CodeClash.Data/             # ApplicationDbContext, миграции и DbInitializer
+    ├── CodeClash.Common/           # Общи константи, роли и изброими типове
+    ├── CodeClash.Data/             # ApplicationDbContext, EF Core Migrations и DbInitializer
     ├── CodeClash.Data.Models/      # Entity модели (Competition, Team, CodingProblem, ProblemTestCase, CodeSubmission, ...)
-    ├── CodeClash.Services.Data/    # Бизнес логика (Arena, DocumentImport, Leaderboard, Export, Certificate, GitHub)
-    ├── CodeClash.Web.ViewModels/   # ViewModels за формуляри, импорт, класиране и админ преглед
+    ├── CodeClash.Services.Data/    # Бизнес логика (Arena, SmartTest, DocumentImport, Leaderboard, Export, Certificate, GitHub)
+    ├── CodeClash.Web.ViewModels/   # ViewModels за формуляри, тестове, импорт, класиране и админ преглед
     └── CodeClash.Services.Tests/   # NUnit модулни тестове
 
 ---
 
-## ⚙️ Инсталация и локално стартиране
+## ⚙️ Инсталация, конфигурация и миграции
 
 ### Предварителни изисквания
 
 - [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
-- [JetBrains Rider](https://www.jetbrains.com/rider/) или [Visual Studio](https://visualstudio.microsoft.com/)
-- *(По избор)* Microsoft SQL Server — в режим `Development` приложението използва локална SQLite база (`CodeClash.db`) без нужда от допълнителна конфигурация.
+- Microsoft SQL Server (конфигуриран в `CodeClash/appsettings.json` на `Server=127.0.0.1,1433;Database=CodeClashDb`) или SQLite в режим `Development`
 
-### Инструкции за пускане
+### Стъпки за локално стартиране
 
 1. **Клониране на хранилището:**
 
        git clone https://github.com/TsenkovP/CodeClash.git
        cd CodeClash
 
-2. *(По избор)* **Настройка на Google OAuth 2.0 за локална разработка:**
+2. **Конфигуриране на връзката към SQL Server (`CodeClash/appsettings.json`):**
+   Попълнете паролата за `DefaultConnection` в `CodeClash/appsettings.json` или чрез `dotnet user-secrets`:
 
-       dotnet user-secrets set "Authentication:Google:ClientId" "<YOUR_CLIENT_ID>" --project CodeClash
-       dotnet user-secrets set "Authentication:Google:ClientSecret" "<YOUR_CLIENT_SECRET>" --project CodeClash
+       dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=127.0.0.1,1433;Database=CodeClashDb;User Id=sa;Password=<YOUR_SQL_PASSWORD>;TrustServerCertificate=True;" --project CodeClash
 
-3. **Възстановяване на пакетите и стартиране на проекта:**
+   *(Забележка: В режим `Development`, ако `DatabaseProvider` не е зададен на `SqlServer`, приложението автоматично използва локална SQLite база `CodeClash.db` без нужда от инсталиран SQL Server.)*
+
+3. **Прилагане на EF Core миграциите (при използване на SQL Server):**
+
+       dotnet ef database update --project CodeClash.Data --startup-project CodeClash
+
+4. **Стартиране на приложението:**
 
        dotnet restore
        dotnet build
        dotnet run --project CodeClash
 
-4. **Отворете в браузър:**
-   Навигирайте до адреса, изписан в конзолата (по подразбиране: `http://localhost:5064`). Базата данни, ролите (`Administrator`, `Judge`, `User`) и началните данни се инициализират автоматично при стартиране.
+   При стартиране `DbInitializer.SeedAsync` автоматично създава ролите (`Administrator`, `Judge`, `User`) и началните данни.
 
 ---
 
-## 🐳 Стартиране с Docker (с една команда)
-
-Проектът включва `Dockerfile` и `docker-compose.yml`, които изграждат уеб приложението и стартират Microsoft SQL Server 2022 контейнер:
+## 🐳 Стартиране с Docker
 
     docker compose up --build -d
 
-След стартиране приложението е достъпно на **`http://localhost:8080`**.
+Приложението стартира на **`http://localhost:8080`** заедно с Microsoft SQL Server 2022 контейнер.
 
 ---
 
-## 🧪 Модулни тестове и покритие (Unit Tests)
+## 🧪 Модулни тестове (NUnit)
 
-Проектът включва **25+ модулни теста** на базата на **NUnit** и **EF Core InMemory** в проекта `CodeClash.Services.Tests`, покриващи основните бизнес услуги и защити:
-
-| Тестов пакет (`CodeClash.Services.Tests`) | Покрита бизнес логика |
-| :--- | :--- |
-| `ArenaServiceTests` | Компилация и изпълнение на C# (Roslyn) и SQL (SQLite), защита от опасни системни операции (`CodeSecurityValidator`), изчисляване на точки |
-| `DocumentImportAndAdminArenaTests` | Импорт на многозадачни документи, санитизация и транслация на T-SQL схеми, качване на `.sql`/`.db` бази данни, админ управление на видимост и масово изтриване |
-| `ServicesTests` | Управление на състезания, регистрация на отбори, проверка на срокове и валидации на бизнес правилата |
-| `LeaderboardExportServiceTests` | Изчисляване на класиране, генериране на официални протоколи в Excel (`.xlsx`) и PDF (`.pdf`) |
-| `CertificateServiceTests` | Генериране на персонални PDF грамоти с уникален код и верификация |
-| `GitHubServiceTests` | Валидация на GitHub URL адреси и интеграция с GitHub REST API |
-
-Стартиране на тестовете и измерване на покритието:
+Проектът включва **30 модулни теста** в `CodeClash.Services.Tests`, покриващи бизнес услугите за състезания, отбори, Арена (C# и SQL изпълнение), импорт на документи, SmartTest оценяване, класиране, експорт и грамоти:
 
     dotnet test CodeClash.sln --collect:"XPlat Code Coverage"
-
----
-
-## 📋 Реализирани етапи и планове
-
-- [x] Управление на роли и права чрез ASP.NET Core Identity (`Administrator`, `Judge`, `User`) и вход/регистрация с Google OAuth 2.0.
-- [x] Автоматизирана проверка на GitHub хранилищата през GitHub REST API.
-- [x] Експорт на протоколите от класирането в PDF и Excel формат + PDF грамоти с код за проверка.
-- [x] Състезателна Арена с изолирано изпълнение на C# и SQL задачи, T-SQL съвместимост и таймер на кръга.
-- [x] Импорт на задачи от `.pdf`, `.docx`, `.txt` и `.md` документи заедно с примерни `.sql`/`.db` бази данни и автоматично извличане на очаквания изход.
-- [x] Класиране в реално време чрез SignalR и панел за преглед на код (`Code Review`) за журито.
-- [x] Постоянно съхранение на базата данни и криптографските ключове (`/home/site/data`) в Azure App Service с автоматичен CI/CD деплой през GitHub Actions.
 
 ---
 

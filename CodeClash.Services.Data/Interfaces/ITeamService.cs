@@ -9,5 +9,7 @@ public interface ITeamService
     Task<int> CreateAsync(TeamFormModel model, string? mentorUserId);
     Task<bool> AddMemberAsync(int teamId, string fullName, string? school, int? grade);
     Task<bool> IsUserMentorOfTeamAsync(int teamId, string userId);
+    Task<TeamFormModel?> GetForEditAsync(int id);
+    Task<bool> UpdateAsync(int id, TeamFormModel model);
     Task<bool> ExistsAsync(int id);
 }

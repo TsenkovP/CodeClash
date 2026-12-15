@@ -128,6 +128,38 @@ public class TeamService : ITeamService
             .AnyAsync(t => t.Id == teamId && t.MentorUserId == userId);
     }
 
+    public async Task<TeamFormModel?> GetForEditAsync(int id)
+    {
+        return await this.dbContext.Teams
+            .AsNoTracking()
+            .Where(t => t.Id == id)
+            .Select(t => new TeamFormModel
+            {
+                Name = t.Name,
+                MentorName = t.MentorName,
+                ContactEmail = t.ContactEmail,
+                CompetitionId = t.CompetitionId
+            })
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task<bool> UpdateAsync(int id, TeamFormModel model)
+    {
+        var team = await this.dbContext.Teams.FirstOrDefaultAsync(t => t.Id == id);
+        if (team == null)
+        {
+            return false;
+        }
+
+        team.Name = model.Name;
+        team.MentorName = model.MentorName;
+        team.ContactEmail = model.ContactEmail;
+        team.CompetitionId = model.CompetitionId;
+
+        await this.dbContext.SaveChangesAsync();
+        return true;
+    }
+
     public async Task<bool> ExistsAsync(int id)
     {
         return await this.dbContext.Teams.AnyAsync(t => t.Id == id);

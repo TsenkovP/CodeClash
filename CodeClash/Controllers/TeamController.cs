@@ -4,6 +4,7 @@ using CodeClash.Web.ViewModels.Teams;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using static CodeClash.Common.GeneralApplicationConstants;
 
 namespace CodeClash.Controllers;
 
@@ -78,6 +79,66 @@ public class TeamController : Controller
 
         TempData["SuccessMessage"] = "Отборът беше регистриран успешно!";
         return RedirectToAction(nameof(Details), new { id = teamId });
+    }
+
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> Edit(int id)
+    {
+        var model = await this.teamService.GetForEditAsync(id);
+        if (model == null)
+        {
+            return NotFound();
+        }
+
+        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        bool canEdit = User.IsInRole(AdminRoleName) ||
+                       (userId != null && await this.teamService.IsUserMentorOfTeamAsync(id, userId));
+        if (!canEdit)
+        {
+            return Forbid();
+        }
+
+        var openCompetitions = await this.competitionService.AllAsync(itemsPerPage: 100);
+        ViewBag.Competitions = new SelectList(openCompetitions.Competitions, "Id", "Title", model.CompetitionId);
+        ViewBag.TeamId = id;
+        return View(model);
+    }
+
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, TeamFormModel model)
+    {
+        if (!await this.teamService.ExistsAsync(id))
+        {
+            return NotFound();
+        }
+
+        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        bool canEdit = User.IsInRole(AdminRoleName) ||
+                       (userId != null && await this.teamService.IsUserMentorOfTeamAsync(id, userId));
+        if (!canEdit)
+        {
+            return Forbid();
+        }
+
+        if (!await this.competitionService.ExistsAsync(model.CompetitionId))
+        {
+            ModelState.AddModelError(nameof(model.CompetitionId), "Избраното състезание не съществува.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            var openCompetitions = await this.competitionService.AllAsync(itemsPerPage: 100);
+            ViewBag.Competitions = new SelectList(openCompetitions.Competitions, "Id", "Title", model.CompetitionId);
+            ViewBag.TeamId = id;
+            return View(model);
+        }
+
+        await this.teamService.UpdateAsync(id, model);
+        TempData["SuccessMessage"] = "Данните за отбора бяха обновени успешно!";
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpPost]
