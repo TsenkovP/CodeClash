@@ -616,7 +616,20 @@ public class SmartTestService : ISmartTestService
             }
             sb.AppendLine();
         }
-        return sb.ToString();
+        var rawText = sb.ToString();
+        // Премахваме линии с многоточия за писане (. . . . . или .....) и долни черти (_____)
+        rawText = System.Text.RegularExpressions.Regex.Replace(rawText, @"(?:\.\s*){4,}", " ");
+        rawText = System.Text.RegularExpressions.Regex.Replace(rawText, @"_{3,}", " ");
+        // Премахваме колонтули/хедъри тип "Страница 3 ТЕСТ ПО ... ВАРИАНТ 25"
+        rawText = System.Text.RegularExpressions.Regex.Replace(
+            rawText,
+            @"Страница\s+\d+(?:\s+ТЕСТ\s+ПО[^
+]*)?",
+            string.Empty,
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        // Свиваме множествените интервали
+        rawText = System.Text.RegularExpressions.Regex.Replace(rawText, @"[ 	]{2,}", " ");
+        return rawText;
     }
 
     private static string ExtractTextFromDocx(Stream stream)
