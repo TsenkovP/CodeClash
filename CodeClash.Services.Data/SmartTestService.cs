@@ -629,6 +629,16 @@ public class SmartTestService : ISmartTestService
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         // Свиваме множествените интервали
         rawText = System.Text.RegularExpressions.Regex.Replace(rawText, @"[ 	]{2,}", " ");
+        // Гарантираме, че секции като "ЧАСТ 2: ..." и номера на въпроси ("23. ", "24. ") започват на нов ред
+        rawText = System.Text.RegularExpressions.Regex.Replace(
+            rawText,
+            @"\s*(ЧАСТ\s+\d+\s*:)",
+            "\n$1",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        rawText = System.Text.RegularExpressions.Regex.Replace(
+            rawText,
+            @"(?<=[\.\?\!])\s+(\d{1,2}\.\s+[А-ЯA-Z])",
+            "\n$1");
         return rawText;
     }
 
