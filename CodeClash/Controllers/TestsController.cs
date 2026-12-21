@@ -18,7 +18,21 @@ public class TestsController : Controller
     [HttpGet]
     public IActionResult Index()
     {
-        ViewBag.RecentResults = this.smartTestService.GetRecentResults(15);
+        var allRecent = this.smartTestService.GetRecentResults(15);
+        bool isStaff = this.User.IsInRole(AdminRoleName) || this.User.IsInRole(JudgeRoleName);
+        if (isStaff)
+        {
+            ViewBag.RecentResults = allRecent;
+        }
+        else if (this.User.Identity?.IsAuthenticated == true && !string.IsNullOrEmpty(this.User.Identity.Name))
+        {
+            ViewBag.RecentResults = allRecent.Where(r => string.Equals(r.StudentName, this.User.Identity.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        else
+        {
+            ViewBag.RecentResults = new List<SmartTestResultViewModel>();
+        }
+
         var tests = this.smartTestService.GetAllTests();
         return View(tests);
     }
@@ -59,6 +73,16 @@ public class TestsController : Controller
         if (result == null)
         {
             return NotFound();
+        }
+
+        bool isStaff = this.User.IsInRole(AdminRoleName) || this.User.IsInRole(JudgeRoleName);
+        bool isOwner = this.User.Identity?.IsAuthenticated == true &&
+                       string.Equals(result.StudentName, this.User.Identity.Name, StringComparison.OrdinalIgnoreCase);
+
+        // За "Гост ученик" оставяме достъпа само ако не е влязъл друг ученик, иначе изискваме собственост или роля
+        if (!isStaff && !isOwner && result.StudentName != "Гост ученик")
+        {
+            return Forbid();
         }
 
         return View(result);
