@@ -26,7 +26,7 @@ public class AiAssistantService : IAiAssistantService
             return "Липсва конфигуриран Gemini API ключ. Добавете GEMINI_API_KEY в настройките на сървъра (Azure App Settings) или Gemini:ApiKey в appsettings.json.";
         }
 
-        var model = _configuration["Gemini:Model"] ?? "gemini-2.0-flash";
+        var model = _configuration["Gemini:Model"] ?? "gemini-3.8-flash";
         var url = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={apiKey}";
 
         var systemInstruction = mode == "student"
