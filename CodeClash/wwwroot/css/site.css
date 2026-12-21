@@ -530,3 +530,13 @@ code, pre, .font-monospace, .ace_editor {
     border-top: 1px solid var(--cc-border);
     background-color: rgba(15, 23, 42, 0.6);
 }
+
+/* Dark mode readability fix for tables and cards with hardcoded dark text */
+[data-bs-theme="dark"] .table td .text-dark,
+[data-bs-theme="dark"] .table td.text-dark,
+[data-bs-theme="dark"] .table a.text-dark,
+[data-bs-theme="dark"] .table strong.text-dark,
+[data-bs-theme="dark"] .table span.text-dark:not(.badge.bg-light):not(.badge.bg-warning):not(.badge.bg-info),
+[data-bs-theme="dark"] .card .text-dark:not(.btn-warning):not(.btn-outline-warning):not(.badge.bg-light):not(.badge.bg-warning):not(.badge.bg-info) {
+    color: #e2e8f0 !important;
+}

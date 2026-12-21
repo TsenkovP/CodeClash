@@ -45,7 +45,7 @@
             </select>
         </div>
         <div class="col-md-2 text-md-end text-muted small">
-            Показани: <strong id="visibleProblemsCount" class="text-dark">@Model.Count()</strong> / @Model.Count()
+            Показани: <strong id="visibleProblemsCount" >@Model.Count()</strong> / @Model.Count()
         </div>
     </div>
 </div>
@@ -54,7 +54,7 @@
 {
     <form id="bulkArenaForm" asp-action="BulkAction" method="post" class="card p-2 px-3 mb-3 bg-light d-flex flex-row align-items-center justify-content-between flex-wrap gap-2">
         <div class="small text-muted">
-            Избрани задачи: <strong id="selectedCountBadge" class="text-dark">0</strong>
+            Избрани задачи: <strong id="selectedCountBadge" >0</strong>
         </div>
         <div class="d-flex gap-2">
             <button type="submit" name="bulkOperation" value="show" class="btn btn-sm btn-outline-success bulk-action-btn" disabled>
