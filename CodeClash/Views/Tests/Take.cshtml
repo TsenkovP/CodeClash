@@ -376,5 +376,60 @@
                 });
             }
         })();
-    </script>
+    
+            // --- Виртуална смяна на клавиатурна подредба (EN <-> BG Фонетична) ---
+            const bgPhoneticMap = {
+                'a':'а','b':'б','c':'ц','d':'д','e':'е','f':'ф','g':'г','h':'х','i':'и','j':'й',
+                'k':'к','l':'л','m':'м','n':'н','o':'о','p':'п','q':'я','r':'р','s':'с','t':'т',
+                'u':'у','v':'ж','w':'в','x':'ь','y':'ъ','z':'з',
+                'A':'А','B':'Б','C':'Ц','D':'Д','E':'Е','F':'Ф','G':'Г','H':'Х','I':'И','J':'Й',
+                'K':'К','L':'Л','M':'М','N':'Н','O':'О','P':'П','Q':'Я','R':'Р','S':'С','T':'Т',
+                'U':'У','V':'Ж','W':'В','X':'Ь','Y':'Ъ','Z':'З',
+                '[':'ш',']':'щ','\\':'ю','`':'ч',
+                '{':'Ш','}':'Щ','|':'Ю','~':'Ч'
+            };
+
+            let inputLang = 'BG'; // Начално състояние
+            const langBtn = document.getElementById('langToggleBtn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'BG' || b.textContent.trim() === 'EN');
+
+            const updateLangBtn = () => {
+                if (!langBtn) return;
+                langBtn.textContent = inputLang;
+                langBtn.title = inputLang === 'BG'
+                    ? 'Въвеждане: Български (фонетична). Кликни за EN.'
+                    : 'Въвеждане: English (латиница). Кликни за BG.';
+            };
+
+            if (langBtn) {
+                inputLang = langBtn.textContent.trim() === 'EN' ? 'EN' : 'BG';
+                updateLangBtn();
+                langBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    inputLang = inputLang === 'BG' ? 'EN' : 'BG';
+                    updateLangBtn();
+                });
+            }
+
+            document.addEventListener('keydown', (e) => {
+                if (inputLang !== 'BG') return;
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+                const target = e.target;
+                if (!target || (target.tagName !== 'TEXTAREA' && !(target.tagName === 'INPUT' && target.type === 'text'))) {
+                    return;
+                }
+
+                const mapped = bgPhoneticMap[e.key];
+                if (!mapped) return;
+
+                e.preventDefault();
+                const start = target.selectionStart ?? target.value.length;
+                const end = target.selectionEnd ?? target.value.length;
+                const val = target.value;
+                target.value = val.slice(0, start) + mapped + val.slice(end);
+                target.selectionStart = target.selectionEnd = start + mapped.length;
+                target.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+
+        </script>
 }
