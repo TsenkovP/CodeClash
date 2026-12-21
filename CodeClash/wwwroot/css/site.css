@@ -531,32 +531,21 @@ code, pre, .font-monospace, .ace_editor {
     background-color: rgba(15, 23, 42, 0.6);
 }
 
-/* Dark mode readability fix for tables and cards with hardcoded dark text */
-[data-bs-theme="dark"] .table td .text-dark,
-[data-bs-theme="dark"] .table td.text-dark,
-[data-bs-theme="dark"] .table a.text-dark,
-[data-bs-theme="dark"] .table strong.text-dark,
-[data-bs-theme="dark"] .table span.text-dark:not(.badge.bg-light):not(.badge.bg-warning):not(.badge.bg-info),
-[data-bs-theme="dark"] .card .text-dark:not(.btn-warning):not(.btn-outline-warning):not(.badge.bg-light):not(.badge.bg-warning):not(.badge.bg-info) {
-    color: #e2e8f0 !important;
+/* Universal dark mode table text fix */
+[data-theme="dark"] .table,
+[data-theme="dark"] .table tbody,
+[data-theme="dark"] .table tr,
+[data-theme="dark"] .table td,
+[data-theme="dark"] .table td a:not(.btn):not(.badge),
+[data-theme="dark"] .table td strong,
+[data-theme="dark"] .table td span:not(.badge) {
+    --bs-table-color: #f1f5f9 !important;
+    --bs-table-color-state: #f1f5f9 !important;
+    --bs-table-color-type: #f1f5f9 !important;
+    color: #f1f5f9 !important;
 }
 
-/* Universal dark mode table text fix */
-[data-bs-theme="dark"] .table,
-[data-bs-theme="dark"] .table tbody,
-[data-bs-theme="dark"] .table tr,
-[data-bs-theme="dark"] .table td,
-[data-bs-theme="dark"] .table td a:not(.btn):not(.badge),
-[data-bs-theme="dark"] .table td strong,
-[data-bs-theme="dark"] .table td span:not(.badge),
-.dark-mode .table,
-.dark-mode .table td,
-.dark-mode .table td a:not(.btn):not(.badge),
-.dark-theme .table,
-.dark-theme .table td,
-.dark-theme .table td a:not(.btn):not(.badge) {
-    --bs-table-color: #e2e8f0 !important;
-    --bs-table-color-state: #e2e8f0 !important;
-    --bs-table-color-type: #e2e8f0 !important;
-    color: #e2e8f0 !important;
+[data-theme="dark"] .table td.text-muted,
+[data-theme="dark"] .table td .text-muted {
+    color: #94a3b8 !important;
 }
