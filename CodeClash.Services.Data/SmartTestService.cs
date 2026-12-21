@@ -1015,33 +1015,59 @@ public class SmartTestService : ISmartTestService
     public byte[] ExportResultsCsv()
     {
         var results = this.GetRecentResults(1000).ToList();
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine("Ученик;Тест;Точки;Макс. точки;Процент (%);Оценка;Опити за излизане;Дата");
-
-        static string Esc(string? value)
+        using var ms = new System.IO.MemoryStream();
+        using (var spreadsheet = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Create(ms, DocumentFormat.OpenXml.SpreadsheetDocumentType.Workbook))
         {
-            if (string.IsNullOrEmpty(value)) return "";
-            var v = value.Replace("\"", "\"\"");
-            return v.Contains(';') || v.Contains('"') || v.Contains('\n') ? $"\"{v}\"" : v;
-        }
+            var workbookPart = spreadsheet.AddWorkbookPart();
+            workbookPart.Workbook = new DocumentFormat.OpenXml.Spreadsheet.Workbook();
 
-        foreach (var r in results)
-        {
-            sb.AppendLine(string.Join(';', new[]
+            var worksheetPart = workbookPart.AddNewPart<DocumentFormat.OpenXml.Packaging.WorksheetPart>();
+            var sheetData = new DocumentFormat.OpenXml.Spreadsheet.SheetData();
+            worksheetPart.Worksheet = new DocumentFormat.OpenXml.Spreadsheet.Worksheet(sheetData);
+
+            var sheets = spreadsheet.WorkbookPart!.Workbook.AppendChild(new DocumentFormat.OpenXml.Spreadsheet.Sheets());
+            sheets.Append(new DocumentFormat.OpenXml.Spreadsheet.Sheet
             {
-                Esc(r.StudentName),
-                Esc(r.TestTitle),
-                r.EarnedPoints.ToString(),
-                r.MaxPoints.ToString(),
-                r.Percentage.ToString("F1"),
-                r.BulgarianGrade.ToString("F2"),
-                r.ExitAttempts.ToString(),
-                r.SubmittedOn.ToString("dd.MM.yyyy HH:mm")
-            }));
+                Id = spreadsheet.WorkbookPart.GetIdOfPart(worksheetPart),
+                SheetId = 1,
+                Name = "Резултати"
+            });
+
+            static DocumentFormat.OpenXml.Spreadsheet.Cell MakeCell(string value) =>
+                new DocumentFormat.OpenXml.Spreadsheet.Cell
+                {
+                    DataType = DocumentFormat.OpenXml.Spreadsheet.CellValues.InlineString,
+                    InlineString = new DocumentFormat.OpenXml.Spreadsheet.InlineString(
+                        new DocumentFormat.OpenXml.Spreadsheet.Text(value ?? string.Empty))
+                };
+
+            var headerRow = new DocumentFormat.OpenXml.Spreadsheet.Row();
+            foreach (var h in new[] { "Ученик", "Тест", "Точки", "Макс. точки", "Процент (%)", "Оценка", "Опити за излизане", "Дата" })
+            {
+                headerRow.Append(MakeCell(h));
+            }
+            sheetData.Append(headerRow);
+
+            foreach (var r in results)
+            {
+                var row = new DocumentFormat.OpenXml.Spreadsheet.Row();
+                row.Append(
+                    MakeCell(r.StudentName),
+                    MakeCell(r.TestTitle),
+                    MakeCell(r.EarnedPoints.ToString()),
+                    MakeCell(r.MaxPoints.ToString()),
+                    MakeCell(r.Percentage.ToString("F1")),
+                    MakeCell(r.BulgarianGrade.ToString("F2")),
+                    MakeCell(r.ExitAttempts.ToString()),
+                    MakeCell(r.SubmittedOn.ToString("dd.MM.yyyy HH:mm"))
+                );
+                sheetData.Append(row);
+            }
+
+            workbookPart.Workbook.Save();
         }
 
-        var utf8Bom = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
-        return utf8Bom.GetBytes(sb.ToString());
+        return ms.ToArray();
     }
 
     public byte[] ExportResultsPdf()

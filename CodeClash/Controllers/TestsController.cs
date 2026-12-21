@@ -209,8 +209,8 @@ public class TestsController : Controller
     public IActionResult ExportCsv()
     {
         byte[] bytes = this.smartTestService.ExportResultsCsv();
-        string fileName = $"SmartTest_Results_{DateTime.Now:yyyyMMdd_HHmm}.csv";
-        return File(bytes, "text/csv; charset=utf-8", fileName);
+        string fileName = $"SmartTest_Results_{DateTime.Now:yyyyMMdd_HHmm}.xlsx";
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
     }
 
     [HttpGet]
