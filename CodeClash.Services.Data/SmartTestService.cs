@@ -637,7 +637,7 @@ public class SmartTestService : ISmartTestService
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         rawText = System.Text.RegularExpressions.Regex.Replace(
             rawText,
-            @"(?<=[\.\?\!])\s+(\d{1,2}\.\s+[А-ЯA-Z])",
+            @"\s+(\d{1,2}\.\s+[А-ЯA-Z])",
             "\n$1");
         return rawText;
     }
