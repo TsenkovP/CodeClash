@@ -1016,7 +1016,9 @@ public class SmartTestService : ISmartTestService
     {
         var results = this.GetRecentResults(1000).ToList();
         using var ms = new System.IO.MemoryStream();
-        using (var spreadsheet = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Create(ms, DocumentFormat.OpenXml.SpreadsheetDocumentType.Workbook))
+
+        using (var spreadsheet = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Create(
+            ms, DocumentFormat.OpenXml.SpreadsheetDocumentType.Workbook))
         {
             var workbookPart = spreadsheet.AddWorkbookPart();
             workbookPart.Workbook = new DocumentFormat.OpenXml.Spreadsheet.Workbook();
@@ -1025,42 +1027,53 @@ public class SmartTestService : ISmartTestService
             var sheetData = new DocumentFormat.OpenXml.Spreadsheet.SheetData();
             worksheetPart.Worksheet = new DocumentFormat.OpenXml.Spreadsheet.Worksheet(sheetData);
 
-            var sheets = spreadsheet.WorkbookPart!.Workbook.AppendChild(new DocumentFormat.OpenXml.Spreadsheet.Sheets());
+            var sheets = workbookPart.Workbook.AppendChild(new DocumentFormat.OpenXml.Spreadsheet.Sheets());
             sheets.Append(new DocumentFormat.OpenXml.Spreadsheet.Sheet
             {
-                Id = spreadsheet.WorkbookPart.GetIdOfPart(worksheetPart),
+                Id = workbookPart.GetIdOfPart(worksheetPart),
                 SheetId = 1,
                 Name = "Резултати"
             });
 
-            static DocumentFormat.OpenXml.Spreadsheet.Cell MakeCell(string value) =>
-                new DocumentFormat.OpenXml.Spreadsheet.Cell
+            var headers = new[] { "Ученик", "Тест", "Точки", "Макс. точки", "Процент (%)", "Оценка", "Опити за излизане", "Дата" };
+            var headerRow = new DocumentFormat.OpenXml.Spreadsheet.Row();
+            foreach (var h in headers)
+            {
+                var cell = new DocumentFormat.OpenXml.Spreadsheet.Cell
                 {
                     DataType = DocumentFormat.OpenXml.Spreadsheet.CellValues.InlineString,
                     InlineString = new DocumentFormat.OpenXml.Spreadsheet.InlineString(
-                        new DocumentFormat.OpenXml.Spreadsheet.Text(value ?? string.Empty))
+                        new DocumentFormat.OpenXml.Spreadsheet.Text(h))
                 };
-
-            var headerRow = new DocumentFormat.OpenXml.Spreadsheet.Row();
-            foreach (var h in new[] { "Ученик", "Тест", "Точки", "Макс. точки", "Процент (%)", "Оценка", "Опити за излизане", "Дата" })
-            {
-                headerRow.Append(MakeCell(h));
+                headerRow.Append(cell);
             }
             sheetData.Append(headerRow);
 
             foreach (var r in results)
             {
+                var values = new[]
+                {
+                    r.StudentName ?? string.Empty,
+                    r.TestTitle ?? string.Empty,
+                    r.EarnedPoints.ToString(),
+                    r.MaxPoints.ToString(),
+                    r.Percentage.ToString("F1"),
+                    r.BulgarianGrade.ToString("F2"),
+                    r.ExitAttempts.ToString(),
+                    r.SubmittedOn.ToString("dd.MM.yyyy HH:mm")
+                };
+
                 var row = new DocumentFormat.OpenXml.Spreadsheet.Row();
-                row.Append(
-                    MakeCell(r.StudentName),
-                    MakeCell(r.TestTitle),
-                    MakeCell(r.EarnedPoints.ToString()),
-                    MakeCell(r.MaxPoints.ToString()),
-                    MakeCell(r.Percentage.ToString("F1")),
-                    MakeCell(r.BulgarianGrade.ToString("F2")),
-                    MakeCell(r.ExitAttempts.ToString()),
-                    MakeCell(r.SubmittedOn.ToString("dd.MM.yyyy HH:mm"))
-                );
+                foreach (var val in values)
+                {
+                    var cell = new DocumentFormat.OpenXml.Spreadsheet.Cell
+                    {
+                        DataType = DocumentFormat.OpenXml.Spreadsheet.CellValues.InlineString,
+                        InlineString = new DocumentFormat.OpenXml.Spreadsheet.InlineString(
+                            new DocumentFormat.OpenXml.Spreadsheet.Text(val))
+                    };
+                    row.Append(cell);
+                }
                 sheetData.Append(row);
             }
 
