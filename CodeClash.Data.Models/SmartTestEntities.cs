@@ -9,6 +9,11 @@ public class SmartTest
     public string Subject { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public int DurationMinutes { get; set; }
+    public bool ShuffleQuestions { get; set; }
+    public bool ShuffleOptions { get; set; }
+    public int? QuestionTimeLimitSeconds { get; set; }
+    public bool OneQuestionPerPage { get; set; }
+    public bool StrictMode { get; set; }
     public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
 
     public ICollection<SmartQuestion> Questions { get; set; } = new List<SmartQuestion>();
@@ -46,6 +51,7 @@ public class SmartTestAttempt
     public string StudentName { get; set; } = string.Empty;
     public DateTime SubmittedOn { get; set; } = DateTime.Now;
     public int TimeSpentSeconds { get; set; }
+    public int ExitAttempts { get; set; }
     public int EarnedPoints { get; set; }
     public int MaxPoints { get; set; }
     public double Percentage { get; set; }

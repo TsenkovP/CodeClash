@@ -2,136 +2,341 @@
 @model SmartTestTakeViewModel
 @{
     ViewData["Title"] = Model.Title;
+    int totalSeconds = Model.DurationMinutes * 60;
+    int qLimit = Model.QuestionTimeLimitSeconds ?? 0;
+    bool onePerPage = Model.OneQuestionPerPage || qLimit > 0;
 }
 
-<div class="sticky-top bg-white border rounded-3 shadow-sm p-3 mb-4" style="top: 76px; z-index: 1010;">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+<div id="examWarningBanner" class="alert alert-danger d-none align-items-center justify-content-between shadow-sm mb-3" role="alert">
+    <div>
+        <strong id="warnTitle">Внимание!</strong>
+        <span id="warnText">Засечен е опит за излизане от теста.</span>
+    </div>
+    <span class="badge bg-danger fs-6" id="exitAttemptsBadge">0 / 3</span>
+</div>
+
+<div class="card shadow-sm p-3 mb-4 sticky-top cc-surface-card" style="top: 76px; z-index: 1020;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-            <span class="badge bg-info text-dark me-1">@Model.Subject</span>
-            <strong class="fs-5">@Model.Title</strong>
+            <h5 class="fw-bold mb-0">@Model.Title</h5>
+            <div class="small text-muted">
+                @Model.Subject • <span id="lblMaxPts">Макс. точки</span>: <strong>@Model.MaxPoints</strong>
+                @if (Model.StrictMode)
+                {
+                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 ms-2" id="lblStrictBadge">Стриктен режим</span>
+                }
+            </div>
         </div>
-        <div class="d-flex align-items-center gap-3">
-            <span class="small text-muted">
-                Отговорени: <strong id="answeredCount" class="text-dark">0</strong> / @Model.Questions.Count
-            </span>
-            <span id="timerBadge" class="badge bg-dark fs-6 font-monospace px-3 py-2">
-                ⏱ @Model.DurationMinutes:00
-            </span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <button type="button" id="langToggleBtn" class="btn btn-outline-secondary btn-sm fw-semibold"
+                    title="Смяна на езика на интерфейса (за системната клавиатура: Win+Space / Alt+Shift / Ctrl+Space)">
+                BG
+            </button>
+            @if (qLimit > 0)
+            {
+                <div class="badge bg-warning text-dark fs-6 px-3 py-2 font-monospace" title="Време за текущия въпрос">
+                    <span id="lblQTimer">Въпрос</span>: <span id="questionTimerDisplay">@qLimit</span>s
+                </div>
+            }
+            <div class="badge bg-primary fs-6 px-3 py-2 font-monospace" id="testTimerBadge" title="Оставащо време за целия тест">
+                <span id="lblTotalTimer">Общо</span>: <span id="testTimerDisplay">--:--</span>
+            </div>
         </div>
     </div>
-    <div class="progress mt-2" style="height: 6px;">
-        <div id="testProgressBar" class="progress-bar bg-primary" style="width: 0%;"></div>
-    </div>
+    @if (onePerPage)
+    {
+        <div class="progress mt-2" style="height: 6px;">
+            <div id="examProgressBar" class="progress-bar bg-success" role="progressbar" style="width: 0%;"></div>
+        </div>
+    }
 </div>
 
 <form id="smartTestForm" asp-action="Submit" method="post">
     <input type="hidden" name="TestId" value="@Model.Id" />
     <input type="hidden" id="timeSpentInput" name="TimeSpentSeconds" value="0" />
+    <input type="hidden" id="exitAttemptsInput" name="ExitAttempts" value="0" />
 
-    @for (int i = 0; i < Model.Questions.Count; i++)
-    {
-        var q = Model.Questions[i];
-        <div class="card bg-white mb-4 question-card" data-question-id="@q.Id">
-            <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                <div>
-                    <span class="badge bg-primary me-2">Въпрос @q.Number</span>
-                    <span class="badge @(q.Type == SmartQuestionType.SingleChoice ? "bg-secondary" : "bg-warning text-dark")">
-                        @(q.Type == SmartQuestionType.SingleChoice ? "Избираем отговор" : "Отворен отговор")
+    <div id="questionsWrapper">
+        @for (int i = 0; i < Model.Questions.Count; i++)
+        {
+            var q = Model.Questions[i];
+            var optionsToRender = (q.OptionItems != null && q.OptionItems.Count > 0)
+                ? q.OptionItems
+                : q.Options.Select((t, idx) => new SmartOptionItemViewModel { OriginalIndex = idx, Text = t }).ToList();
+
+            <div class="card shadow-sm p-4 mb-4 cc-surface-card question-card @(onePerPage && i > 0 ? "d-none" : "")"
+                 data-index="@i" data-question-id="@q.Id">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="badge bg-secondary">
+                        <span class="lbl-q-num">Въпрос</span> @(i + 1) / @Model.Questions.Count
                     </span>
+                    <span class="badge bg-info text-dark">@q.Points <span class="lbl-pts">т.</span></span>
                 </div>
-                <span class="font-monospace small fw-bold text-muted">@q.Points т.</span>
-            </div>
-            <div class="card-body">
-                <p class="fw-semibold fs-6 mb-3">@q.Text</p>
+
+                <h5 class="fw-semibold mb-3">@q.Text</h5>
 
                 @if (!string.IsNullOrWhiteSpace(q.CodeSnippet))
                 {
-                    <pre class="bg-dark text-light p-3 rounded-3 font-monospace small mb-3"><code>@q.CodeSnippet</code></pre>
+                    <pre class="bg-dark text-light p-3 rounded-3 small mb-3"><code>@q.CodeSnippet</code></pre>
                 }
 
                 @if (q.Type == SmartQuestionType.SingleChoice)
                 {
-                    <div class="list-group">
-                        @for (int optIdx = 0; optIdx < q.Options.Count; optIdx++)
+                    <div class="d-grid gap-2">
+                        @for (int optDisplayIdx = 0; optDisplayIdx < optionsToRender.Count; optDisplayIdx++)
                         {
-                            string letter = ((char)('A' + optIdx)).ToString();
-                            string inputId = $"q_{q.Id}_opt_{optIdx}";
-                            <label for="@inputId" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-2 cursor-pointer">
-                                <input class="form-check-input mt-0 question-input" type="radio"
-                                       name="Answers[@q.Id]" id="@inputId" value="@optIdx" />
-                                <span class="badge bg-light text-dark border font-monospace">@letter</span>
-                                <span>@q.Options[optIdx]</span>
+                            var opt = optionsToRender[optDisplayIdx];
+                            string letter = optDisplayIdx switch { 0 => "А", 1 => "Б", 2 => "В", _ => "Г" };
+                            <label class="border rounded-3 p-3 d-flex align-items-center gap-3 cursor-pointer" style="cursor: pointer;">
+                                <input class="form-check-input m-0" type="radio"
+                                       name="Answers[@q.Id]" value="@opt.OriginalIndex" />
+                                <span class="fw-bold text-primary">@letter)</span>
+                                <span>@opt.Text</span>
                             </label>
                         }
                     </div>
                 }
                 else
                 {
-                    <label class="form-label small text-muted">Вашият отговор (текст, израз или код):</label>
-                    <textarea name="Answers[@q.Id]" rows="3" class="form-control font-monospace question-input"
-                              placeholder="Въведете вашия отговор тук..."></textarea>
+                    <textarea class="form-control font-monospace" name="Answers[@q.Id]" rows="4"
+                              placeholder="Напишете вашия отговор тук..."></textarea>
+                }
+
+                @if (onePerPage)
+                {
+                    <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                        @if (i > 0 && qLimit == 0)
+                        {
+                            <button type="button" class="btn btn-outline-secondary btn-prev">← <span class="lbl-prev">Предишен</span></button>
+                        }
+                        else
+                        {
+                            <span></span>
+                        }
+
+                        @if (i < Model.Questions.Count - 1)
+                        {
+                            <button type="button" class="btn btn-primary btn-next px-4"><span class="lbl-next">Следващ въпрос</span> →</button>
+                        }
+                        else
+                        {
+                            <button type="submit" class="btn btn-success px-4 fw-semibold lbl-submit">Предай теста</button>
+                        }
+                    </div>
                 }
             </div>
+        }
+    </div>
+
+    @if (!onePerPage)
+    {
+        <div class="d-flex justify-content-end mb-5">
+            <button type="submit" id="finalSubmitBtn" class="btn btn-success btn-lg px-5 fw-semibold lbl-submit">
+                Предай теста
+            </button>
         </div>
     }
-
-    <div class="d-flex justify-content-between align-items-center mb-5">
-        <a asp-action="Index" class="btn btn-outline-secondary">← Назад към тестовете</a>
-        <button type="submit" class="btn btn-success btn-lg px-5"
-                onclick="return confirm('Сигурни ли сте, че искате да предадете теста за оценяване?');">
-            Предай теста
-        </button>
-    </div>
 </form>
 
 @section Scripts {
     <script>
-        const totalQuestions = @Model.Questions.Count;
-        let remainingSeconds = @Model.DurationMinutes * 60;
-        let elapsedSeconds = 0;
+        (function () {
+            const form = document.getElementById('smartTestForm');
+            const timeSpentInput = document.getElementById('timeSpentInput');
+            const exitAttemptsInput = document.getElementById('exitAttemptsInput');
+            const totalDisplay = document.getElementById('testTimerDisplay');
+            const totalBadge = document.getElementById('testTimerBadge');
+            const qDisplay = document.getElementById('questionTimerDisplay');
+            const progressBar = document.getElementById('examProgressBar');
+            const warnBanner = document.getElementById('examWarningBanner');
+            const exitBadge = document.getElementById('exitAttemptsBadge');
+            const warnText = document.getElementById('warnText');
+            const langBtn = document.getElementById('langToggleBtn');
 
-        const timerBadge = document.getElementById('timerBadge');
-        const timeSpentInput = document.getElementById('timeSpentInput');
-        const answeredCountEl = document.getElementById('answeredCount');
-        const progressBar = document.getElementById('testProgressBar');
-        const form = document.getElementById('smartTestForm');
+            const cards = Array.from(document.querySelectorAll('.question-card'));
+            const totalQuestions = cards.length;
+            const totalDurationSec = @totalSeconds;
+            const questionLimitSec = @qLimit;
+            const onePerPage = @(onePerPage ? "true" : "false");
+            const strictMode = @(Model.StrictMode ? "true" : "false");
 
-        function updateProgress() {
-            let answered = 0;
-            document.querySelectorAll('.question-card').forEach(card => {
-                const radioChecked = card.querySelector('input[type="radio"]:checked');
-                const textarea = card.querySelector('textarea');
-                if (radioChecked || (textarea && textarea.value.trim().length > 0)) {
-                    answered++;
+            let remainingTotal = totalDurationSec;
+            let elapsedSeconds = 0;
+            let currentIdx = 0;
+            let remainingQuestion = questionLimitSec;
+            let exitAttempts = 0;
+            let isSubmitting = false;
+            let currentLang = 'bg';
+
+            const i18n = {
+                bg: {
+                    maxPts: 'Макс. точки',
+                    strict: 'Стриктен режим',
+                    qTimer: 'Въпрос',
+                    totalTimer: 'Общо',
+                    qNum: 'Въпрос',
+                    pts: 'т.',
+                    prev: 'Предишен',
+                    next: 'Следващ въпрос',
+                    submit: 'Предай теста',
+                    warnTitle: 'Внимание!',
+                    warnMsg: 'Засечен е опит за излизане от теста. При 3-ти опит тестът се предава автоматично.'
+                },
+                en: {
+                    maxPts: 'Max points',
+                    strict: 'Strict mode',
+                    qTimer: 'Question',
+                    totalTimer: 'Total',
+                    qNum: 'Question',
+                    pts: 'pts',
+                    prev: 'Previous',
+                    next: 'Next question',
+                    submit: 'Submit test',
+                    warnTitle: 'Warning!',
+                    warnMsg: 'Exit attempt detected. On the 3rd attempt the test will be submitted automatically.'
                 }
+            };
+
+            function applyLang(lang) {
+                const t = i18n[lang];
+                document.getElementById('lblMaxPts').textContent = t.maxPts;
+                const sb = document.getElementById('lblStrictBadge');
+                if (sb) sb.textContent = t.strict;
+                const qt = document.getElementById('lblQTimer');
+                if (qt) qt.textContent = t.qTimer;
+                document.getElementById('lblTotalTimer').textContent = t.totalTimer;
+                document.getElementById('warnTitle').textContent = t.warnTitle;
+                warnText.textContent = t.warnMsg;
+                document.querySelectorAll('.lbl-q-num').forEach(el => el.textContent = t.qNum);
+                document.querySelectorAll('.lbl-pts').forEach(el => el.textContent = t.pts);
+                document.querySelectorAll('.lbl-prev').forEach(el => el.textContent = t.prev);
+                document.querySelectorAll('.lbl-next').forEach(el => el.textContent = t.next);
+                document.querySelectorAll('.lbl-submit').forEach(el => el.textContent = t.submit);
+                langBtn.textContent = lang.toUpperCase();
+            }
+
+            langBtn?.addEventListener('click', () => {
+                currentLang = currentLang === 'bg' ? 'en' : 'bg';
+                applyLang(currentLang);
             });
-            answeredCountEl.textContent = answered;
-            const pct = totalQuestions > 0 ? Math.round((answered / totalQuestions) * 100) : 0;
-            progressBar.style.width = pct + '%';
-        }
 
-        document.querySelectorAll('.question-input').forEach(el => {
-            el.addEventListener('change', updateProgress);
-            el.addEventListener('input', updateProgress);
-        });
-
-        const interval = setInterval(() => {
-            elapsedSeconds++;
-            timeSpentInput.value = elapsedSeconds;
-
-            if (remainingSeconds > 0) {
-                remainingSeconds--;
-                const mins = Math.floor(remainingSeconds / 60);
-                const secs = remainingSeconds % 60;
-                timerBadge.textContent = `⏱ ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-                if (remainingSeconds <= 60) {
-                    timerBadge.classList.remove('bg-dark');
-                    timerBadge.classList.add('bg-danger');
-                }
-            } else {
-                clearInterval(interval);
+            function submitTestNow() {
+                if (isSubmitting) return;
+                isSubmitting = true;
+                timeSpentInput.value = Math.max(1, elapsedSeconds);
+                exitAttemptsInput.value = exitAttempts;
                 form.submit();
             }
-        }, 1000);
+
+            form.addEventListener('submit', () => {
+                isSubmitting = true;
+                timeSpentInput.value = Math.max(1, elapsedSeconds);
+                exitAttemptsInput.value = exitAttempts;
+            });
+
+            function formatMMSS(sec) {
+                const m = Math.floor(sec / 60);
+                const s = sec % 60;
+                return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+            }
+
+            function updateProgress() {
+                if (!progressBar || totalQuestions === 0) return;
+                const pct = Math.round(((currentIdx + 1) / totalQuestions) * 100);
+                progressBar.style.width = pct + '%';
+            }
+
+            function showCard(index) {
+                cards.forEach((c, idx) => c.classList.toggle('d-none', idx !== index));
+                currentIdx = index;
+                remainingQuestion = questionLimitSec;
+                if (qDisplay) qDisplay.textContent = remainingQuestion;
+                updateProgress();
+            }
+
+            if (onePerPage) {
+                updateProgress();
+                document.querySelectorAll('.btn-next').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        if (currentIdx < totalQuestions - 1) showCard(currentIdx + 1);
+                    });
+                });
+                document.querySelectorAll('.btn-prev').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        if (currentIdx > 0) showCard(currentIdx - 1);
+                    });
+                });
+            }
+
+            totalDisplay.textContent = formatMMSS(remainingTotal);
+            setInterval(() => {
+                if (isSubmitting) return;
+                elapsedSeconds++;
+                remainingTotal = Math.max(0, remainingTotal - 1);
+                totalDisplay.textContent = formatMMSS(remainingTotal);
+
+                if (remainingTotal <= 60) {
+                    totalBadge.className = 'badge bg-danger fs-6 px-3 py-2 font-monospace';
+                }
+
+                if (remainingTotal <= 0) {
+                    submitTestNow();
+                    return;
+                }
+
+                if (questionLimitSec > 0 && onePerPage) {
+                    remainingQuestion = Math.max(0, remainingQuestion - 1);
+                    if (qDisplay) qDisplay.textContent = remainingQuestion;
+                    if (remainingQuestion <= 0) {
+                        if (currentIdx < totalQuestions - 1) {
+                            showCard(currentIdx + 1);
+                        } else {
+                            submitTestNow();
+                        }
+                    }
+                }
+            }, 1000);
+
+            if (strictMode) {
+                const requestFs = () => {
+                    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                        document.documentElement.requestFullscreen().catch(() => {});
+                    }
+                };
+                document.addEventListener('click', requestFs, { once: true });
+
+                let lastPenaltyAt = 0;
+                function registerExitAttempt() {
+                    if (isSubmitting) return;
+                    const now = Date.now();
+                    if (now - lastPenaltyAt < 1200) return;
+                    lastPenaltyAt = now;
+
+                    exitAttempts++;
+                    exitAttemptsInput.value = exitAttempts;
+                    warnBanner.classList.remove('d-none');
+                    warnBanner.classList.add('d-flex');
+                    exitBadge.textContent = exitAttempts + ' / 3';
+
+                    if (exitAttempts >= 3) {
+                        submitTestNow();
+                    }
+                }
+
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden) registerExitAttempt();
+                });
+
+                window.addEventListener('blur', () => {
+                    registerExitAttempt();
+                });
+
+                document.addEventListener('fullscreenchange', () => {
+                    if (!document.fullscreenElement && elapsedSeconds > 2) {
+                        registerExitAttempt();
+                    }
+                });
+            }
+        })();
     </script>
 }

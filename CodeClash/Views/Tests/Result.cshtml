@@ -1,3 +1,14 @@
+@if (Model.ExitAttempts > 0)
+{
+    <div class="alert @(Model.ExitAttempts >= 3 ? "alert-danger" : "alert-warning") d-flex align-items-center justify-content-between mb-3">
+        <span><strong>Стриктен режим:</strong> Засечени опити за излизане от теста: <strong>@Model.ExitAttempts / 3</strong></span>
+        @if (Model.ExitAttempts >= 3)
+        {
+            <span class="badge bg-danger">Предаден автоматично</span>
+        }
+    </div>
+}
+
 @using CodeClash.Web.ViewModels.SmartTest
 @model SmartTestResultViewModel
 @{

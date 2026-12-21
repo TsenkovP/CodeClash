@@ -154,7 +154,12 @@ public class SmartTestService : ISmartTestService
                 DurationMinutes = t.DurationMinutes,
                 QuestionsCount = t.Questions.Count,
                 MaxPoints = t.Questions.Sum(q => q.Points),
-                AttemptsCount = t.Attempts.Count
+                AttemptsCount = t.Attempts.Count,
+                ShuffleQuestions = t.ShuffleQuestions,
+                ShuffleOptions = t.ShuffleOptions,
+                QuestionTimeLimitSeconds = t.QuestionTimeLimitSeconds,
+                OneQuestionPerPage = t.OneQuestionPerPage,
+                StrictMode = t.StrictMode
             })
             .ToList();
     }
@@ -172,6 +177,10 @@ public class SmartTestService : ISmartTestService
         }
 
         var orderedQuestions = test.Questions.OrderBy(q => q.Id).ToList();
+        if (test.ShuffleQuestions)
+        {
+            orderedQuestions = orderedQuestions.OrderBy(_ => Random.Shared.Next()).ToList();
+        }
 
         return new SmartTestTakeViewModel
         {
@@ -180,16 +189,34 @@ public class SmartTestService : ISmartTestService
             Subject = test.Subject,
             Description = test.Description,
             DurationMinutes = test.DurationMinutes,
+            ShuffleQuestions = test.ShuffleQuestions,
+            ShuffleOptions = test.ShuffleOptions,
+            QuestionTimeLimitSeconds = test.QuestionTimeLimitSeconds,
+            OneQuestionPerPage = test.OneQuestionPerPage,
+            StrictMode = test.StrictMode,
             MaxPoints = orderedQuestions.Sum(q => q.Points),
-            Questions = orderedQuestions.Select((q, idx) => new SmartQuestionTakeViewModel
+            Questions = orderedQuestions.Select((q, idx) =>
             {
-                Id = q.Id,
-                Number = idx + 1,
-                Text = q.Text,
-                CodeSnippet = q.CodeSnippet,
-                Type = q.Type,
-                Points = q.Points,
-                Options = GetOptionsList(q)
+                var rawOpts = GetOptionsList(q);
+                var optItems = rawOpts
+                    .Select((text, optIdx) => new SmartOptionItemViewModel { OriginalIndex = optIdx, Text = text })
+                    .ToList();
+                if (test.ShuffleOptions && q.Type == SmartQuestionType.SingleChoice)
+                {
+                    optItems = optItems.OrderBy(_ => Random.Shared.Next()).ToList();
+                }
+
+                return new SmartQuestionTakeViewModel
+                {
+                    Id = q.Id,
+                    Number = idx + 1,
+                    Text = q.Text,
+                    CodeSnippet = q.CodeSnippet,
+                    Type = q.Type,
+                    Points = q.Points,
+                    Options = rawOpts,
+                    OptionItems = optItems
+                };
             }).ToList()
         };
     }
@@ -268,6 +295,7 @@ public class SmartTestService : ISmartTestService
             StudentName = string.IsNullOrWhiteSpace(studentName) ? "Гост участник" : studentName,
             SubmittedOn = DateTime.Now,
             TimeSpentSeconds = Math.Max(1, input.TimeSpentSeconds),
+            ExitAttempts = Math.Max(0, input.ExitAttempts),
             EarnedPoints = totalEarned,
             MaxPoints = totalMax,
             Percentage = percentage,
@@ -338,7 +366,14 @@ public class SmartTestService : ISmartTestService
             Title = model.Title.Trim(),
             Subject = model.Subject.Trim(),
             Description = model.Description?.Trim() ?? string.Empty,
-            DurationMinutes = Math.Clamp(model.DurationMinutes, 5, 180)
+            DurationMinutes = Math.Clamp(model.DurationMinutes, 5, 180),
+            ShuffleQuestions = model.ShuffleQuestions,
+            ShuffleOptions = model.ShuffleOptions,
+            QuestionTimeLimitSeconds = model.QuestionTimeLimitSeconds is > 0
+                ? Math.Clamp(model.QuestionTimeLimitSeconds.Value, 10, 600)
+                : null,
+            OneQuestionPerPage = model.OneQuestionPerPage,
+            StrictMode = model.StrictMode
         };
 
         foreach (var q in model.Questions.Where(x => !string.IsNullOrWhiteSpace(x.Text)))
@@ -463,6 +498,7 @@ public class SmartTestService : ISmartTestService
             StudentName = attempt.StudentName,
             SubmittedOn = attempt.SubmittedOn,
             TimeSpentSeconds = attempt.TimeSpentSeconds,
+            ExitAttempts = attempt.ExitAttempts,
             EarnedPoints = attempt.EarnedPoints,
             MaxPoints = attempt.MaxPoints,
             Percentage = attempt.Percentage,

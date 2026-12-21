@@ -43,7 +43,47 @@
         </div>
     </div>
 
-    <div id="questionsContainer">
+    
+        <div class="card border-0 bg-light p-3 mb-4 rounded-3">
+            <h5 class="fw-bold mb-3">Настройки за контролно и защита (SmartTest Exam Mode)</h5>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="form-check form-switch">
+                        <input asp-for="ShuffleQuestions" class="form-check-input" type="checkbox" id="shuffleQuestionsSwitch" />
+                        <label class="form-check-label fw-semibold" for="shuffleQuestionsSwitch">Разбърквай въпросите</label>
+                        <div class="form-text">Случаен ред на въпросите за всеки ученик.</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-check form-switch">
+                        <input asp-for="ShuffleOptions" class="form-check-input" type="checkbox" id="shuffleOptionsSwitch" />
+                        <label class="form-check-label fw-semibold" for="shuffleOptionsSwitch">Разбърквай отговорите</label>
+                        <div class="form-text">Случаен ред на вариантите А/Б/В/Г.</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-check form-switch">
+                        <input asp-for="OneQuestionPerPage" class="form-check-input" type="checkbox" id="onePerPageSwitch" />
+                        <label class="form-check-label fw-semibold" for="onePerPageSwitch">Един въпрос на страница</label>
+                        <div class="form-text">Въпросите се показват един по един.</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-check form-switch">
+                        <input asp-for="StrictMode" class="form-check-input" type="checkbox" id="strictModeSwitch" />
+                        <label class="form-check-label fw-semibold text-danger" for="strictModeSwitch">Стриктен режим (анти-преписване)</label>
+                        <div class="form-text">Забранява напускане на теста/таба. На 3-тия опит тестът се предава автоматично.</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="QuestionTimeLimitSeconds" class="form-label fw-semibold">Време за отговор на 1 въпрос (секунди)</label>
+                    <input asp-for="QuestionTimeLimitSeconds" type="number" min="0" max="600" class="form-control" placeholder="0 = без ограничение на въпрос" />
+                    <div class="form-text">Напр. 30, 45 или 60 сек. При изтичане минава на следващия въпрос.</div>
+                </div>
+            </div>
+        </div>
+
+<div id="questionsContainer">
         @for (int i = 0; i < Model.Questions.Count; i++)
         {
             var q = Model.Questions[i];

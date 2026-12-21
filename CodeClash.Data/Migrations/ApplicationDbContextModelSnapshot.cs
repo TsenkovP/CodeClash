@@ -433,6 +433,21 @@ namespace CodeClash.Data.Migrations
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("OneQuestionPerPage")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("QuestionTimeLimitSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ShuffleOptions")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ShuffleQuestions")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("StrictMode")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Subject")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -455,6 +470,9 @@ namespace CodeClash.Data.Migrations
                         .HasColumnType("REAL");
 
                     b.Property<int>("EarnedPoints")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ExitAttempts")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("MaxPoints")
