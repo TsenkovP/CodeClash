@@ -1,168 +1,149 @@
-using System.Collections.Concurrent;
 using System.Text;
 using System.Text.RegularExpressions;
+using CodeClash.Data;
+using CodeClash.Data.Models;
 using CodeClash.Services.Data.Interfaces;
 using CodeClash.Web.ViewModels.SmartTest;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using Microsoft.EntityFrameworkCore;
 using UglyToad.PdfPig;
 
 namespace CodeClash.Services.Data;
 
 public class SmartTestService : ISmartTestService
 {
-    private class SmartTestEntity
-    {
-        public int Id { get; set; }
-        public string Title { get; set; } = string.Empty;
-        public string Subject { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-        public int DurationMinutes { get; set; }
-        public List<SmartQuestionEntity> Questions { get; set; } = new();
-    }
+    private readonly ApplicationDbContext dbContext;
 
-    private class SmartQuestionEntity
+    public SmartTestService(ApplicationDbContext dbContext)
     {
-        public int Id { get; set; }
-        public string Text { get; set; } = string.Empty;
-        public string? CodeSnippet { get; set; }
-        public SmartQuestionType Type { get; set; }
-        public int Points { get; set; }
-        public List<string> Options { get; set; } = new();
-        public int CorrectOptionIndex { get; set; }
-        public string ExpectedOpenAnswer { get; set; } = string.Empty;
-        public string? Explanation { get; set; }
-    }
-
-    private static readonly ConcurrentDictionary<int, SmartTestEntity> TestsStore = new();
-    private static readonly ConcurrentDictionary<string, SmartTestResultViewModel> ResultsStore = new();
-    private static int nextTestId = 3;
-    private static int nextQuestionId = 100;
-    private static readonly object SeedLock = new();
-    private static bool isSeeded = false;
-
-    public SmartTestService()
-    {
+        this.dbContext = dbContext;
         EnsureSeeded();
     }
 
-    private static void EnsureSeeded()
+    private void EnsureSeeded()
     {
-        if (isSeeded) return;
-        lock (SeedLock)
+        if (this.dbContext.SmartTests.Any())
         {
-            if (isSeeded) return;
-
-            TestsStore[1] = new SmartTestEntity
-            {
-                Id = 1,
-                Title = "SmartTest: Основи на C# и ООП — Входно ниво",
-                Subject = "Програмиране (C# / .NET 9)",
-                Description = "Комбиниран електронен тест по модела на SmartTest с въпроси с избираем отговор и отворени въпроси за проверка на знанията по типове данни, LINQ и ООП.",
-                DurationMinutes = 20,
-                Questions = new List<SmartQuestionEntity>
-                {
-                    new()
-                    {
-                        Id = 1,
-                        Text = "Кой модификатор за достъп в C# позволява член на клас да бъде достъпен само в самия клас и в неговите наследници?",
-                        Type = SmartQuestionType.SingleChoice,
-                        Points = 5,
-                        Options = new List<string> { "private", "protected", "internal", "public" },
-                        CorrectOptionIndex = 1,
-                        Explanation = "Модификаторът protected ограничава достъпа до текущия клас и производните (наследяващите) класове."
-                    },
-                    new()
-                    {
-                        Id = 2,
-                        Text = "Какъв ще бъде изходът на конзолата след изпълнение на следния C# фрагмент?",
-                        CodeSnippet = "var nums = new[] { 2, 4, 6, 8 };\nConsole.WriteLine(nums.Where(x => x > 4).Sum());",
-                        Type = SmartQuestionType.SingleChoice,
-                        Points = 5,
-                        Options = new List<string> { "10", "14", "18", "20" },
-                        CorrectOptionIndex = 1,
-                        Explanation = "Филтърът Where(x => x > 4) оставя елементите 6 и 8, чиято сума е 14."
-                    },
-                    new()
-                    {
-                        Id = 3,
-                        Text = "Коя ключова дума се използва в C#, за да може метод от базов клас да бъде пренаписан (overridden) в наследник?",
-                        Type = SmartQuestionType.SingleChoice,
-                        Points = 5,
-                        Options = new List<string> { "static", "sealed", "virtual", "readonly" },
-                        CorrectOptionIndex = 2,
-                        Explanation = "Методът в базовия клас се маркира с virtual (или abstract), за да може да бъде пренаписан с override."
-                    },
-                    new()
-                    {
-                        Id = 4,
-                        Text = "Въпрос с отворен отговор: Напишете LINQ израз или метод, с който от списък `students` (с property `Score`) се взимат само учениците с успех над 5.50.",
-                        Type = SmartQuestionType.OpenAnswer,
-                        Points = 10,
-                        ExpectedOpenAnswer = "students.Where(s => s.Score > 5.50)",
-                        Explanation = "Използва се разширяващият метод .Where(...) с ламбда израз s => s.Score > 5.50."
-                    },
-                    new()
-                    {
-                        Id = 5,
-                        Text = "Въпрос с отворен отговор: Обяснете накратко каква е основната разлика между референтен тип (class) и стойностен тип (struct) в C#.",
-                        Type = SmartQuestionType.OpenAnswer,
-                        Points = 10,
-                        ExpectedOpenAnswer = "class се съхранява в heap и се подава по референция, докато struct се съхранява в stack и се копира по стойност.",
-                        Explanation = "Референтните типове (class) сочат към обект в динамичната памет (Heap), а стойностните (struct) копират самата стойност."
-                    }
-                }
-            };
-
-            TestsStore[2] = new SmartTestEntity
-            {
-                Id = 2,
-                Title = "SmartTest: Релационни бази данни и SQL",
-                Subject = "Бази данни (SQL)",
-                Description = "Теоретичен и практически тест с избираеми и отворени въпроси върху JOIN операции, агрегатни функции и нормализация.",
-                DurationMinutes = 15,
-                Questions = new List<SmartQuestionEntity>
-                {
-                    new()
-                    {
-                        Id = 6,
-                        Text = "Коя клауза в SQL се използва за филтриране на резултатите СЛЕД групиране с GROUP BY?",
-                        Type = SmartQuestionType.SingleChoice,
-                        Points = 5,
-                        Options = new List<string> { "WHERE", "HAVING", "ORDER BY", "DISTINCT" },
-                        CorrectOptionIndex = 1,
-                        Explanation = "WHERE филтрира редовете преди групиране, а HAVING филтрира вече групираните записи."
-                    },
-                    new()
-                    {
-                        Id = 7,
-                        Text = "Какъв тип връзка (JOIN) връща всички записи от лявата таблица и съвпадащите записи от дясната (или NULL при липса на съвпадение)?",
-                        Type = SmartQuestionType.SingleChoice,
-                        Points = 5,
-                        Options = new List<string> { "INNER JOIN", "LEFT JOIN", "CROSS JOIN", "SELF JOIN" },
-                        CorrectOptionIndex = 1,
-                        Explanation = "LEFT OUTER JOIN (LEFT JOIN) запазва всички редове от лявата таблица."
-                    },
-                    new()
-                    {
-                        Id = 8,
-                        Text = "Въпрос с отворен отговор: Напишете SQL заявка, която връща имената (`FirstName`, `LastName`) на всички служители от таблица `Employees`, чиято заплата (`Salary`) е по-голяма от 3000.",
-                        Type = SmartQuestionType.OpenAnswer,
-                        Points = 10,
-                        ExpectedOpenAnswer = "SELECT FirstName, LastName FROM Employees WHERE Salary > 3000",
-                        Explanation = "Стандартна SELECT заявка с клауза WHERE Salary > 3000."
-                    }
-                }
-            };
-
-            isSeeded = true;
+            return;
         }
+
+        var test1 = new SmartTest
+        {
+            Title = "SmartTest: Основи на C# и ООП — Входно ниво",
+            Subject = "Програмиране (C# / .NET 9)",
+            Description = "Комбиниран електронен тест по модела на SmartTest с въпроси с избираем отговор и отворени въпроси за проверка на знанията по типове данни, LINQ и ООП.",
+            DurationMinutes = 20,
+            Questions = new List<SmartQuestion>
+            {
+                new()
+                {
+                    Text = "Кой модификатор за достъп в C# позволява член на клас да бъде достъпен само в самия клас и в неговите наследници?",
+                    Type = SmartQuestionType.SingleChoice,
+                    Points = 5,
+                    OptionA = "private",
+                    OptionB = "protected",
+                    OptionC = "internal",
+                    OptionD = "public",
+                    CorrectOptionIndex = 1,
+                    Explanation = "Модификаторът protected ограничава достъпа до текущия клас и производните (наследяващите) класове."
+                },
+                new()
+                {
+                    Text = "Какъв ще бъде изходът на конзолата след изпълнение на следния C# фрагмент?",
+                    CodeSnippet = "var nums = new[] { 2, 4, 6, 8 };\nConsole.WriteLine(nums.Where(x => x > 4).Sum());",
+                    Type = SmartQuestionType.SingleChoice,
+                    Points = 5,
+                    OptionA = "10",
+                    OptionB = "14",
+                    OptionC = "18",
+                    OptionD = "20",
+                    CorrectOptionIndex = 1,
+                    Explanation = "Филтърът Where(x => x > 4) оставя елементите 6 и 8, чиято сума е 14."
+                },
+                new()
+                {
+                    Text = "Коя ключова дума се използва в C#, за да може метод от базов клас да бъде пренаписан (overridden) в наследник?",
+                    Type = SmartQuestionType.SingleChoice,
+                    Points = 5,
+                    OptionA = "static",
+                    OptionB = "sealed",
+                    OptionC = "virtual",
+                    OptionD = "readonly",
+                    CorrectOptionIndex = 2,
+                    Explanation = "Методът в базовия клас се маркира с virtual (или abstract), за да може да бъде пренаписан с override."
+                },
+                new()
+                {
+                    Text = "Въпрос с отворен отговор: Напишете LINQ израз или метод, с който от списък `students` (с property `Score`) се взимат само учениците с успех над 5.50.",
+                    Type = SmartQuestionType.OpenAnswer,
+                    Points = 10,
+                    ExpectedOpenAnswer = "students.Where(s => s.Score > 5.50)",
+                    Explanation = "Използва се разширяващият метод .Where(...) с ламбда израз s => s.Score > 5.50."
+                },
+                new()
+                {
+                    Text = "Въпрос с отворен отговор: Обяснете накратко каква е основната разлика между референтен тип (class) и стойностен тип (struct) в C#.",
+                    Type = SmartQuestionType.OpenAnswer,
+                    Points = 10,
+                    ExpectedOpenAnswer = "class се съхранява в heap и се подава по референция, докато struct се съхранява в stack и се копира по стойност.",
+                    Explanation = "Референтните типове (class) сочат към обект в динамичната памет (Heap), а стойностните (struct) копират самата стойност."
+                }
+            }
+        };
+
+        var test2 = new SmartTest
+        {
+            Title = "SmartTest: Релационни бази данни и SQL",
+            Subject = "Бази данни (SQL)",
+            Description = "Теоретичен и практически тест с избираеми и отворени въпроси върху JOIN операции, агрегатни функции и нормализация.",
+            DurationMinutes = 15,
+            Questions = new List<SmartQuestion>
+            {
+                new()
+                {
+                    Text = "Коя клауза в SQL се използва за филтриране на резултатите СЛЕД групиране с GROUP BY?",
+                    Type = SmartQuestionType.SingleChoice,
+                    Points = 5,
+                    OptionA = "WHERE",
+                    OptionB = "HAVING",
+                    OptionC = "ORDER BY",
+                    OptionD = "DISTINCT",
+                    CorrectOptionIndex = 1,
+                    Explanation = "WHERE филтрира редовете преди групиране, а HAVING филтрира вече групираните записи."
+                },
+                new()
+                {
+                    Text = "Какъв тип връзка (JOIN) връща всички записи от лявата таблица и съвпадащите записи от дясната (или NULL при липса на съвпадение)?",
+                    Type = SmartQuestionType.SingleChoice,
+                    Points = 5,
+                    OptionA = "INNER JOIN",
+                    OptionB = "LEFT JOIN",
+                    OptionC = "CROSS JOIN",
+                    OptionD = "SELF JOIN",
+                    CorrectOptionIndex = 1,
+                    Explanation = "LEFT OUTER JOIN (LEFT JOIN) запазва всички редове от лявата таблица."
+                },
+                new()
+                {
+                    Text = "Въпрос с отворен отговор: Напишете SQL заявка, която връща имената (`FirstName`, `LastName`) на всички служители от таблица `Employees`, чиято заплата (`Salary`) е по-голяма от 3000.",
+                    Type = SmartQuestionType.OpenAnswer,
+                    Points = 10,
+                    ExpectedOpenAnswer = "SELECT FirstName, LastName FROM Employees WHERE Salary > 3000",
+                    Explanation = "Стандартна SELECT заявка с клауза WHERE Salary > 3000."
+                }
+            }
+        };
+
+        this.dbContext.SmartTests.AddRange(test1, test2);
+        this.dbContext.SaveChanges();
     }
 
     public IEnumerable<SmartTestListItemViewModel> GetAllTests()
     {
-        return TestsStore.Values
+        return this.dbContext.SmartTests
+            .AsNoTracking()
             .OrderBy(t => t.Id)
             .Select(t => new SmartTestListItemViewModel
             {
@@ -173,17 +154,24 @@ public class SmartTestService : ISmartTestService
                 DurationMinutes = t.DurationMinutes,
                 QuestionsCount = t.Questions.Count,
                 MaxPoints = t.Questions.Sum(q => q.Points),
-                AttemptsCount = ResultsStore.Values.Count(r => r.TestId == t.Id)
+                AttemptsCount = t.Attempts.Count
             })
             .ToList();
     }
 
     public SmartTestTakeViewModel? GetTestForTaking(int testId)
     {
-        if (!TestsStore.TryGetValue(testId, out var test))
+        var test = this.dbContext.SmartTests
+            .Include(t => t.Questions)
+            .AsNoTracking()
+            .FirstOrDefault(t => t.Id == testId);
+
+        if (test == null)
         {
             return null;
         }
+
+        var orderedQuestions = test.Questions.OrderBy(q => q.Id).ToList();
 
         return new SmartTestTakeViewModel
         {
@@ -192,8 +180,8 @@ public class SmartTestService : ISmartTestService
             Subject = test.Subject,
             Description = test.Description,
             DurationMinutes = test.DurationMinutes,
-            MaxPoints = test.Questions.Sum(q => q.Points),
-            Questions = test.Questions.Select((q, idx) => new SmartQuestionTakeViewModel
+            MaxPoints = orderedQuestions.Sum(q => q.Points),
+            Questions = orderedQuestions.Select((q, idx) => new SmartQuestionTakeViewModel
             {
                 Id = q.Id,
                 Number = idx + 1,
@@ -201,25 +189,30 @@ public class SmartTestService : ISmartTestService
                 CodeSnippet = q.CodeSnippet,
                 Type = q.Type,
                 Points = q.Points,
-                Options = q.Options.ToList()
+                Options = GetOptionsList(q)
             }).ToList()
         };
     }
 
     public SmartTestResultViewModel? EvaluateSubmission(SmartTestSubmissionInputModel input, string studentName)
     {
-        if (!TestsStore.TryGetValue(input.TestId, out var test))
+        var test = this.dbContext.SmartTests
+            .Include(t => t.Questions)
+            .FirstOrDefault(t => t.Id == input.TestId);
+
+        if (test == null)
         {
             return null;
         }
 
+        var orderedQuestions = test.Questions.OrderBy(q => q.Id).ToList();
         int totalEarned = 0;
-        int totalMax = test.Questions.Sum(q => q.Points);
-        var results = new List<SmartQuestionResultViewModel>();
+        int totalMax = orderedQuestions.Sum(q => q.Points);
+        var answers = new List<SmartQuestionAnswer>();
 
-        for (int i = 0; i < test.Questions.Count; i++)
+        for (int i = 0; i < orderedQuestions.Count; i++)
         {
-            var q = test.Questions[i];
+            var q = orderedQuestions[i];
             input.Answers.TryGetValue(q.Id, out string? rawAnswer);
             rawAnswer = (rawAnswer ?? string.Empty).Trim();
 
@@ -229,13 +222,14 @@ public class SmartTestService : ISmartTestService
 
             if (q.Type == SmartQuestionType.SingleChoice)
             {
-                displayCorrectAnswer = q.CorrectOptionIndex >= 0 && q.CorrectOptionIndex < q.Options.Count
-                    ? q.Options[q.CorrectOptionIndex]
+                var options = GetOptionsList(q);
+                displayCorrectAnswer = q.CorrectOptionIndex >= 0 && q.CorrectOptionIndex < options.Count
+                    ? options[q.CorrectOptionIndex]
                     : string.Empty;
 
-                if (int.TryParse(rawAnswer, out int chosenIdx) && chosenIdx >= 0 && chosenIdx < q.Options.Count)
+                if (int.TryParse(rawAnswer, out int chosenIdx) && chosenIdx >= 0 && chosenIdx < options.Count)
                 {
-                    displayUserAnswer = q.Options[chosenIdx];
+                    displayUserAnswer = options[chosenIdx];
                     if (chosenIdx == q.CorrectOptionIndex)
                     {
                         earned = q.Points;
@@ -249,7 +243,7 @@ public class SmartTestService : ISmartTestService
             }
 
             totalEarned += earned;
-            results.Add(new SmartQuestionResultViewModel
+            answers.Add(new SmartQuestionAnswer
             {
                 Number = i + 1,
                 QuestionText = q.Text,
@@ -266,10 +260,10 @@ public class SmartTestService : ISmartTestService
         double percentage = totalMax > 0 ? Math.Round((double)totalEarned / totalMax * 100.0, 1) : 0;
         double bgGrade = ComputeBulgarianGrade(percentage);
 
-        var attempt = new SmartTestResultViewModel
+        var attempt = new SmartTestAttempt
         {
-            AttemptId = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant(),
-            TestId = test.Id,
+            Id = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant(),
+            SmartTestId = test.Id,
             TestTitle = test.Title,
             StudentName = string.IsNullOrWhiteSpace(studentName) ? "Гост участник" : studentName,
             SubmittedOn = DateTime.Now,
@@ -278,55 +272,69 @@ public class SmartTestService : ISmartTestService
             MaxPoints = totalMax,
             Percentage = percentage,
             BulgarianGrade = bgGrade,
-            QuestionResults = results
+            Answers = answers
         };
 
-        ResultsStore[attempt.AttemptId] = attempt;
-        return attempt;
+        this.dbContext.SmartTestAttempts.Add(attempt);
+        this.dbContext.SaveChanges();
+
+        return MapAttemptToViewModel(attempt);
     }
 
     public SmartTestResultViewModel? GetResultById(string attemptId)
     {
-        ResultsStore.TryGetValue(attemptId, out var res);
-        return res;
+        var attempt = this.dbContext.SmartTestAttempts
+            .Include(a => a.Answers)
+            .AsNoTracking()
+            .FirstOrDefault(a => a.Id == attemptId);
+
+        return attempt == null ? null : MapAttemptToViewModel(attempt);
     }
 
     public IEnumerable<SmartTestResultViewModel> GetRecentResults(int count = 50)
     {
-        return ResultsStore.Values
-            .OrderByDescending(r => r.SubmittedOn)
+        return this.dbContext.SmartTestAttempts
+            .Include(a => a.Answers)
+            .AsNoTracking()
+            .OrderByDescending(a => a.SubmittedOn)
             .Take(count)
+            .ToList()
+            .Select(MapAttemptToViewModel)
             .ToList();
     }
 
     public bool UpdateAttemptQuestionScore(string attemptId, int questionNumber, int newPoints)
     {
-        if (!ResultsStore.TryGetValue(attemptId, out var attempt))
+        var attempt = this.dbContext.SmartTestAttempts
+            .Include(a => a.Answers)
+            .FirstOrDefault(a => a.Id == attemptId);
+
+        if (attempt == null)
         {
             return false;
         }
 
-        var qRes = attempt.QuestionResults.FirstOrDefault(q => q.Number == questionNumber);
-        if (qRes == null)
+        var answer = attempt.Answers.FirstOrDefault(a => a.Number == questionNumber);
+        if (answer == null)
         {
             return false;
         }
 
-        qRes.EarnedPoints = Math.Clamp(newPoints, 0, qRes.MaxPoints);
-        attempt.EarnedPoints = attempt.QuestionResults.Sum(q => q.EarnedPoints);
+        answer.EarnedPoints = Math.Clamp(newPoints, 0, answer.MaxPoints);
+        attempt.EarnedPoints = attempt.Answers.Sum(a => a.EarnedPoints);
         attempt.Percentage = attempt.MaxPoints > 0
             ? Math.Round((double)attempt.EarnedPoints / attempt.MaxPoints * 100.0, 1)
             : 0;
         attempt.BulgarianGrade = ComputeBulgarianGrade(attempt.Percentage);
+
+        this.dbContext.SaveChanges();
         return true;
     }
 
     public int CreateTest(SmartTestCreateViewModel model)
     {
-        int id = Interlocked.Increment(ref nextTestId);
-        var entity = new SmartTestEntity
+        var entity = new SmartTest
         {
-            Id = id,
             Title = model.Title.Trim(),
             Subject = model.Subject.Trim(),
             Description = model.Description?.Trim() ?? string.Empty,
@@ -335,34 +343,26 @@ public class SmartTestService : ISmartTestService
 
         foreach (var q in model.Questions.Where(x => !string.IsNullOrWhiteSpace(x.Text)))
         {
-            int qId = Interlocked.Increment(ref nextQuestionId);
             if (q.Type == SmartQuestionType.SingleChoice)
             {
-                var opts = new List<string>
+                entity.Questions.Add(new SmartQuestion
                 {
-                    q.OptionA?.Trim() ?? "Вариант А",
-                    q.OptionB?.Trim() ?? "Вариант Б",
-                    q.OptionC?.Trim() ?? "Вариант В",
-                    q.OptionD?.Trim() ?? "Вариант Г"
-                };
-
-                entity.Questions.Add(new SmartQuestionEntity
-                {
-                    Id = qId,
                     Text = q.Text.Trim(),
                     CodeSnippet = string.IsNullOrWhiteSpace(q.CodeSnippet) ? null : q.CodeSnippet.Trim(),
                     Type = SmartQuestionType.SingleChoice,
                     Points = Math.Clamp(q.Points, 1, 100),
-                    Options = opts,
+                    OptionA = q.OptionA?.Trim() ?? "Вариант А",
+                    OptionB = q.OptionB?.Trim() ?? "Вариант Б",
+                    OptionC = q.OptionC?.Trim() ?? "Вариант В",
+                    OptionD = q.OptionD?.Trim() ?? "Вариант Г",
                     CorrectOptionIndex = Math.Clamp(q.CorrectOptionIndex, 0, 3),
                     Explanation = q.Explanation?.Trim()
                 });
             }
             else
             {
-                entity.Questions.Add(new SmartQuestionEntity
+                entity.Questions.Add(new SmartQuestion
                 {
-                    Id = qId,
                     Text = q.Text.Trim(),
                     CodeSnippet = string.IsNullOrWhiteSpace(q.CodeSnippet) ? null : q.CodeSnippet.Trim(),
                     Type = SmartQuestionType.OpenAnswer,
@@ -373,13 +373,22 @@ public class SmartTestService : ISmartTestService
             }
         }
 
-        TestsStore[id] = entity;
-        return id;
+        this.dbContext.SmartTests.Add(entity);
+        this.dbContext.SaveChanges();
+        return entity.Id;
     }
 
     public bool DeleteTest(int testId)
     {
-        return TestsStore.TryRemove(testId, out _);
+        var test = this.dbContext.SmartTests.FirstOrDefault(t => t.Id == testId);
+        if (test == null)
+        {
+            return false;
+        }
+
+        this.dbContext.SmartTests.Remove(test);
+        this.dbContext.SaveChanges();
+        return true;
     }
 
     public async Task<SmartTestCreateViewModel> ParseTestFromDocumentAsync(Stream stream, string fileName)
@@ -433,6 +442,49 @@ public class SmartTestService : ISmartTestService
         return ms.ToArray();
     }
 
+    private static List<string> GetOptionsList(SmartQuestion q)
+    {
+        return new List<string>
+        {
+            q.OptionA ?? string.Empty,
+            q.OptionB ?? string.Empty,
+            q.OptionC ?? string.Empty,
+            q.OptionD ?? string.Empty
+        };
+    }
+
+    private static SmartTestResultViewModel MapAttemptToViewModel(SmartTestAttempt attempt)
+    {
+        return new SmartTestResultViewModel
+        {
+            AttemptId = attempt.Id,
+            TestId = attempt.SmartTestId,
+            TestTitle = attempt.TestTitle,
+            StudentName = attempt.StudentName,
+            SubmittedOn = attempt.SubmittedOn,
+            TimeSpentSeconds = attempt.TimeSpentSeconds,
+            EarnedPoints = attempt.EarnedPoints,
+            MaxPoints = attempt.MaxPoints,
+            Percentage = attempt.Percentage,
+            BulgarianGrade = attempt.BulgarianGrade,
+            QuestionResults = attempt.Answers
+                .OrderBy(a => a.Number)
+                .Select(a => new SmartQuestionResultViewModel
+                {
+                    Number = a.Number,
+                    QuestionText = a.QuestionText,
+                    CodeSnippet = a.CodeSnippet,
+                    Type = a.Type,
+                    UserAnswer = a.UserAnswer,
+                    CorrectAnswer = a.CorrectAnswer,
+                    Explanation = a.Explanation,
+                    EarnedPoints = a.EarnedPoints,
+                    MaxPoints = a.MaxPoints
+                })
+                .ToList()
+        };
+    }
+
     private static string ExtractTextFromPdf(Stream stream)
     {
         using var ms = new MemoryStream();
@@ -443,7 +495,6 @@ public class SmartTestService : ISmartTestService
         using var pdf = PdfDocument.Open(ms);
         foreach (var page in pdf.GetPages())
         {
-            // Групираме думите по Y-координата, за да запазим реалните нови редове от PDF документа
             var words = page.GetWords().ToList();
             if (words.Count > 0)
             {
@@ -505,14 +556,11 @@ public class SmartTestService : ISmartTestService
     private static SmartTestCreateViewModel ParseSmartTestText(string rawText, string fallbackTitle)
     {
         string normalized = rawText.Replace("\r\n", "\n").Replace("\r", "\n");
-
-        // Реконструираме нови редове преди заглавия и ключови секции, в случай че PDF екстрактът е слял редовете
         normalized = Regex.Replace(normalized, @"(?i)(ПРИЛОЖЕНИЕ ЗА УЧИТЕЛЯ|КЛЮЧ С ВЕРНИТЕ ОТГОВОРИ|ЛИСТ ЗА ОТГОВОРИ НА УЧЕНИКА)", "\n$1");
         normalized = Regex.Replace(normalized, @"(Страница\s+\d+\s+от\s+\d+)", "\n$1\n");
         normalized = Regex.Replace(normalized, @"(Учебна програма по Информатика[^\n]*)", "\n$1\n");
         normalized = Regex.Replace(normalized, @"(ИНФОРМАТИКА\s+\d+\.\s*КЛАС\s+ТЕСТ:[^\n]*)", "\n$1\n");
 
-        // 1. Извличане на заглавие и време за работа
         string title = $"SmartTest: {fallbackTitle}";
         var titleMatch = Regex.Match(normalized, @"(?:ТЕСТ|TEST)\s*:\s*([^\n]+)", RegexOptions.IgnoreCase);
         if (titleMatch.Success)
@@ -533,7 +581,6 @@ public class SmartTestService : ISmartTestService
             duration = Math.Clamp(parsedMinutes, 5, 180);
         }
 
-        // 2. Разделяне на тялото с въпроси от "ЛИСТ ЗА ОТГОВОРИ" / "ПРИЛОЖЕНИЕ ЗА УЧИТЕЛЯ: КЛЮЧ"
         string questionsPart = normalized;
         string answerKeyPart = string.Empty;
 
@@ -550,18 +597,12 @@ public class SmartTestService : ISmartTestService
             questionsPart = questionsPart[..sheetMatch.Index];
         }
 
-        // Почистване на колонтитули от PDF страници
         questionsPart = Regex.Replace(questionsPart, @"(?m)^.*Страница\s+\d+\s+от\s+\d+.*$", "");
         questionsPart = Regex.Replace(questionsPart, @"(?m)^.*Учебна програма по Информатика.*$", "");
         questionsPart = Regex.Replace(questionsPart, @"(?m)^.*ИНФОРМАТИКА\s+\d+\.\s*КЛАС\s+ТЕСТ:.*$", "");
-
-        // Гарантираме нов ред преди всеки номер на въпрос (1. , 2. , ... 99. ) след край на изречение/вариант
         questionsPart = Regex.Replace(questionsPart, @"(?<=[\.\?\)\];\n])\s+(\d{1,2})\.\s+(?=[А-ЯA-Z„""])", "\n$1. ");
 
-        // 3. Извличане на ключа с верните отговори
         var answerKey = ParseAnswerKey(answerKeyPart);
-
-        // 4. Разделяне на въпросите по номерация: "1. ...", "2. ..."
         var qMatches = Regex.Matches(questionsPart, @"(?m)^\s*(\d{1,2})\.\s+(.+)$");
         var questions = new List<SmartQuestionCreateInputModel>();
 
@@ -601,18 +642,13 @@ public class SmartTestService : ISmartTestService
         for (int i = 0; i < lines.Length; i++)
         {
             string line = lines[i].Trim();
-
-            // Вариант А: "1 | В | Тема | Обосновка" или "1 В Тема..."
             var m = Regex.Match(line, @"^(\d{1,2})\s*(?:\|\s*)?([АБВГABCΓ]|[^\s|]+)\s*(?:\|\s*(.*))?$");
             if (m.Success && int.TryParse(m.Groups[1].Value, out int num) && num >= 1 && num <= 100)
             {
-                string ans = m.Groups[2].Value.Trim();
-                string rest = m.Groups[3].Value.Trim();
-                map[num] = (ans, rest);
+                map[num] = (m.Groups[2].Value.Trim(), m.Groups[3].Value.Trim());
                 continue;
             }
 
-            // Вариант Б (таблица в PDF): номерът е сам на ред "1", на следващия ред е "| В" или "В"
             if (int.TryParse(line, out int loneNum) && loneNum >= 1 && loneNum <= 100 && i + 1 < lines.Length)
             {
                 string nextLine = lines[i + 1].Trim().TrimStart('|').Trim();
@@ -639,14 +675,11 @@ public class SmartTestService : ISmartTestService
         string cleaned = Regex.Replace(block, @"\[\s*\]", " ");
         cleaned = Regex.Replace(cleaned, @"(?m)^\s*\[\s*$", " ");
         cleaned = Regex.Replace(cleaned, @"(?m)^\s*\]\s*$", " ");
-
-        // Нормализираме случай от PDF като "[ ] \n ) myCar.Drive(100);" -> "Г) myCar.Drive(100);"
         cleaned = Regex.Replace(cleaned, @"(?m)^\s*\)\s+", "Г) ");
         cleaned = Regex.Replace(cleaned, @"\s+\)\s+(?=myCar)", "\nГ) ");
 
         var optRegex = new Regex(@"(?:^|\n|\s)([АБВГABCΓ])\)\s*", RegexOptions.Multiline);
         var optMatches = optRegex.Matches(cleaned);
-
         answerKey.TryGetValue(qNum, out var keyEntry);
 
         if (optMatches.Count >= 2)
@@ -658,11 +691,9 @@ public class SmartTestService : ISmartTestService
             {
                 char letter = char.ToUpperInvariant(optMatches[i].Groups[1].Value[0]);
                 int optIdx = MapLetterToOptionIndex(letter, i);
-
                 int valStart = optMatches[i].Index + optMatches[i].Length;
                 int valEnd = (i + 1 < optMatches.Count) ? optMatches[i + 1].Index : cleaned.Length;
                 string optText = Regex.Replace(cleaned[valStart..valEnd].Trim(), @"\s+", " ");
-
                 if (optIdx >= 0 && optIdx < 4)
                 {
                     options[optIdx] = optText;
@@ -694,10 +725,8 @@ public class SmartTestService : ISmartTestService
             };
         }
 
-        // Въпрос с отворен отговор
         string openText = cleaned;
         string expectedOpen = keyEntry.Answer ?? string.Empty;
-
         var inlineAnsMatch = Regex.Match(cleaned, @"(?im)^(?:Отговор|Еталон|Answer)\s*:\s*(.+)$");
         if (inlineAnsMatch.Success)
         {
@@ -742,7 +771,6 @@ public class SmartTestService : ISmartTestService
 
         string normUser = NormalizeTokenText(userAnswer);
         string normExpected = NormalizeTokenText(expectedAnswer);
-
         if (normUser == normExpected || normUser.Contains(normExpected))
         {
             return maxPoints;

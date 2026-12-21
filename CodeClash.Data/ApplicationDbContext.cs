@@ -19,6 +19,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<TeamMember> TeamMembers { get; set; } = null!;
     public DbSet<ProjectSubmission> ProjectSubmissions { get; set; } = null!;
     public DbSet<JudgeReview> JudgeReviews { get; set; } = null!;
+    public DbSet<SmartTest> SmartTests { get; set; } = null!;
+    public DbSet<SmartQuestion> SmartQuestions { get; set; } = null!;
+    public DbSet<SmartTestAttempt> SmartTestAttempts { get; set; } = null!;
+    public DbSet<SmartQuestionAnswer> SmartQuestionAnswers { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -56,5 +60,23 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .WithMany()
             .HasForeignKey(s => s.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<SmartQuestion>()
+            .HasOne(q => q.SmartTest)
+            .WithMany(t => t.Questions)
+            .HasForeignKey(q => q.SmartTestId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<SmartTestAttempt>()
+            .HasOne(a => a.SmartTest)
+            .WithMany(t => t.Attempts)
+            .HasForeignKey(a => a.SmartTestId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<SmartQuestionAnswer>()
+            .HasOne(a => a.SmartTestAttempt)
+            .WithMany(att => att.Answers)
+            .HasForeignKey(a => a.SmartTestAttemptId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

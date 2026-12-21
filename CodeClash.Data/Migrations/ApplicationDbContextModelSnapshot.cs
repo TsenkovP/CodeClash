@@ -155,6 +155,9 @@ namespace CodeClash.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Language")
                         .HasColumnType("INTEGER");
 
@@ -314,6 +317,174 @@ namespace CodeClash.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("ProjectSubmissions");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.SmartQuestion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CodeSnippet")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CorrectOptionIndex")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ExpectedOpenAnswer")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Explanation")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OptionA")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OptionB")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OptionC")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OptionD")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SmartTestId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SmartTestId");
+
+                    b.ToTable("SmartQuestions");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.SmartQuestionAnswer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CodeSnippet")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CorrectAnswer")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EarnedPoints")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Explanation")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MaxPoints")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("QuestionText")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SmartTestAttemptId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UserAnswer")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SmartTestAttemptId");
+
+                    b.ToTable("SmartQuestionAnswers");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.SmartTest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SmartTests");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.SmartTestAttempt", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("BulgarianGrade")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("EarnedPoints")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MaxPoints")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Percentage")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("SmartTestId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("StudentName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("SubmittedOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TestTitle")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TimeSpentSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SmartTestId");
+
+                    b.ToTable("SmartTestAttempts");
                 });
 
             modelBuilder.Entity("CodeClash.Data.Models.Team", b =>
@@ -584,6 +755,39 @@ namespace CodeClash.Data.Migrations
                     b.Navigation("Team");
                 });
 
+            modelBuilder.Entity("CodeClash.Data.Models.SmartQuestion", b =>
+                {
+                    b.HasOne("CodeClash.Data.Models.SmartTest", "SmartTest")
+                        .WithMany("Questions")
+                        .HasForeignKey("SmartTestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SmartTest");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.SmartQuestionAnswer", b =>
+                {
+                    b.HasOne("CodeClash.Data.Models.SmartTestAttempt", "SmartTestAttempt")
+                        .WithMany("Answers")
+                        .HasForeignKey("SmartTestAttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SmartTestAttempt");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.SmartTestAttempt", b =>
+                {
+                    b.HasOne("CodeClash.Data.Models.SmartTest", "SmartTest")
+                        .WithMany("Attempts")
+                        .HasForeignKey("SmartTestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SmartTest");
+                });
+
             modelBuilder.Entity("CodeClash.Data.Models.Team", b =>
                 {
                     b.HasOne("CodeClash.Data.Models.Competition", "Competition")
@@ -686,6 +890,18 @@ namespace CodeClash.Data.Migrations
             modelBuilder.Entity("CodeClash.Data.Models.ProjectSubmission", b =>
                 {
                     b.Navigation("Reviews");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.SmartTest", b =>
+                {
+                    b.Navigation("Attempts");
+
+                    b.Navigation("Questions");
+                });
+
+            modelBuilder.Entity("CodeClash.Data.Models.SmartTestAttempt", b =>
+                {
+                    b.Navigation("Answers");
                 });
 
             modelBuilder.Entity("CodeClash.Data.Models.Team", b =>

@@ -14,4 +14,7 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
-    </Project>
+      <ItemGroup>
+    <ProjectReference Include="..\CodeClash.Web.ViewModels\CodeClash.Web.ViewModels.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,17 +1,31 @@
+using CodeClash.Data;
 using CodeClash.Services.Data;
 using CodeClash.Web.ViewModels.SmartTest;
+using Microsoft.EntityFrameworkCore;
 
 namespace CodeClash.Services.Tests;
 
 [TestFixture]
 public class SmartTestServiceTests
 {
+    private ApplicationDbContext dbContext = null!;
     private SmartTestService service = null!;
 
     [SetUp]
     public void Setup()
     {
-        this.service = new SmartTestService();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(databaseName: $"CodeClash_SmartTest_{Guid.NewGuid()}")
+            .Options;
+
+        this.dbContext = new ApplicationDbContext(options);
+        this.service = new SmartTestService(this.dbContext);
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        this.dbContext.Dispose();
     }
 
     [Test]
@@ -25,18 +39,20 @@ public class SmartTestServiceTests
     [Test]
     public void EvaluateSubmission_MixedSingleChoiceAndOpenAnswer_ShouldCalculatePointsAndGrade()
     {
-        var test = this.service.GetTestForTaking(2);
+        var sqlTestItem = this.service.GetAllTests().First(t => t.Title.Contains("SQL"));
+        var test = this.service.GetTestForTaking(sqlTestItem.Id);
         Assert.That(test, Is.Not.Null);
+        Assert.That(test!.Questions.Count, Is.EqualTo(3));
 
         var input = new SmartTestSubmissionInputModel
         {
-            TestId = 2,
+            TestId = test.Id,
             TimeSpentSeconds = 120,
             Answers = new Dictionary<int, string>
             {
-                { 6, "1" }, // HAVING (5 т.)
-                { 7, "1" }, // LEFT JOIN (5 т.)
-                { 8, "SELECT FirstName, LastName FROM Employees WHERE Salary > 3000" } // 10 т.
+                { test.Questions[0].Id, "1" },
+                { test.Questions[1].Id, "1" },
+                { test.Questions[2].Id, "SELECT FirstName, LastName FROM Employees WHERE Salary > 3000" }
             }
         };
 
