@@ -1,3 +1,6 @@
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
 using System.Text;
 using System.Text.RegularExpressions;
 using CodeClash.Data;
@@ -508,7 +511,7 @@ public class SmartTestService : ISmartTestService
         using (var doc = WordprocessingDocument.Create(ms, WordprocessingDocumentType.Document, true))
         {
             var mainPart = doc.AddMainDocumentPart();
-            mainPart.Document = new Document();
+            mainPart.Document = new DocumentFormat.OpenXml.Wordprocessing.Document();
             var body = mainPart.Document.AppendChild(new Body());
 
             void AddLine(string text, bool bold = false)
@@ -1007,5 +1010,117 @@ public class SmartTestService : ISmartTestService
 
         this.dbContext.SaveChanges();
         return true;
+    }
+
+    public byte[] ExportResultsCsv()
+    {
+        var results = this.GetRecentResults(1000).ToList();
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("Ученик;Тест;Точки;Макс. точки;Процент (%);Оценка;Опити за излизане;Дата");
+
+        static string Esc(string? value)
+        {
+            if (string.IsNullOrEmpty(value)) return "";
+            var v = value.Replace("\"", "\"\"");
+            return v.Contains(';') || v.Contains('"') || v.Contains('\n') ? $"\"{v}\"" : v;
+        }
+
+        foreach (var r in results)
+        {
+            sb.AppendLine(string.Join(';', new[]
+            {
+                Esc(r.StudentName),
+                Esc(r.TestTitle),
+                r.EarnedPoints.ToString(),
+                r.MaxPoints.ToString(),
+                r.Percentage.ToString("F1"),
+                r.BulgarianGrade.ToString("F2"),
+                r.ExitAttempts.ToString(),
+                r.SubmittedOn.ToString("dd.MM.yyyy HH:mm")
+            }));
+        }
+
+        var utf8Bom = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
+        return utf8Bom.GetBytes(sb.ToString());
+    }
+
+    public byte[] ExportResultsPdf()
+    {
+        QuestPDF.Settings.License = LicenseType.Community;
+        var results = this.GetRecentResults(1000).ToList();
+
+        var document = QuestPDF.Fluent.Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4.Landscape());
+                page.Margin(24);
+                page.DefaultTextStyle(x => x.FontSize(9));
+
+                page.Header().Column(col =>
+                {
+                    col.Item().Text("CodeClash — Протокол с резултати от SmartTest")
+                        .FontSize(15).SemiBold().FontColor(Colors.Blue.Darken3);
+                    col.Item().PaddingBottom(8).Text($"Генериран на: {DateTime.Now:dd.MM.yyyy HH:mm}  |  Общо записи: {results.Count}")
+                        .FontSize(9).FontColor(Colors.Grey.Darken1);
+                });
+
+                page.Content().Table(table =>
+                {
+                    table.ColumnsDefinition(columns =>
+                    {
+                        columns.RelativeColumn(2.4f); // Ученик
+                        columns.RelativeColumn(3.2f); // Тест
+                        columns.RelativeColumn(1.1f); // Точки
+                        columns.RelativeColumn(0.9f); // %
+                        columns.RelativeColumn(0.9f); // Оценка
+                        columns.RelativeColumn(1.0f); // Излизания
+                        columns.RelativeColumn(1.5f); // Дата
+                    });
+
+                    static IContainer HeaderCell(IContainer c) =>
+                        c.Background(Colors.Blue.Darken2).Padding(5).DefaultTextStyle(x => x.FontColor(Colors.White).SemiBold());
+
+                    table.Header(header =>
+                    {
+                        header.Cell().Element(HeaderCell).Text("Ученик");
+                        header.Cell().Element(HeaderCell).Text("Тест");
+                        header.Cell().Element(HeaderCell).AlignCenter().Text("Точки");
+                        header.Cell().Element(HeaderCell).AlignCenter().Text("%");
+                        header.Cell().Element(HeaderCell).AlignCenter().Text("Оценка");
+                        header.Cell().Element(HeaderCell).AlignCenter().Text("Излизания");
+                        header.Cell().Element(HeaderCell).AlignCenter().Text("Дата");
+                    });
+
+                    bool alt = false;
+                    foreach (var r in results)
+                    {
+                        var bg = alt ? Colors.Grey.Lighten4 : Colors.White;
+                        alt = !alt;
+
+                        IContainer DataCell(IContainer c) =>
+                            c.Background(bg).BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4);
+
+                        table.Cell().Element(DataCell).Text(r.StudentName);
+                        table.Cell().Element(DataCell).Text(r.TestTitle);
+                        table.Cell().Element(DataCell).AlignCenter().Text($"{r.EarnedPoints} / {r.MaxPoints}");
+                        table.Cell().Element(DataCell).AlignCenter().Text($"{r.Percentage:F1}%");
+                        table.Cell().Element(DataCell).AlignCenter().Text($"{r.BulgarianGrade:F2}").SemiBold();
+                        table.Cell().Element(DataCell).AlignCenter().Text(r.ExitAttempts.ToString());
+                        table.Cell().Element(DataCell).AlignCenter().Text(r.SubmittedOn.ToString("dd.MM.yyyy HH:mm"));
+                    }
+                });
+
+                page.Footer().AlignRight().Text(x =>
+                {
+                    x.Span("Страница ");
+                    x.CurrentPageNumber();
+                    x.Span(" от ");
+                    x.TotalPages();
+                });
+            });
+        });
+
+        return document.GeneratePdf();
     }
 }

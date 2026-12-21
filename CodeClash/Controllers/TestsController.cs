@@ -204,4 +204,22 @@ public class TestsController : Controller
             : "Тестът не беше намерен.";
         return RedirectToAction(nameof(Index));
     }
+    [HttpGet]
+    [Authorize(Roles = AdminRoleName + "," + JudgeRoleName)]
+    public IActionResult ExportCsv()
+    {
+        byte[] bytes = this.smartTestService.ExportResultsCsv();
+        string fileName = $"SmartTest_Results_{DateTime.Now:yyyyMMdd_HHmm}.csv";
+        return File(bytes, "text/csv; charset=utf-8", fileName);
+    }
+
+    [HttpGet]
+    [Authorize(Roles = AdminRoleName + "," + JudgeRoleName)]
+    public IActionResult ExportPdf()
+    {
+        byte[] bytes = this.smartTestService.ExportResultsPdf();
+        string fileName = $"SmartTest_Results_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+        return File(bytes, "application/pdf", fileName);
+    }
+
 }

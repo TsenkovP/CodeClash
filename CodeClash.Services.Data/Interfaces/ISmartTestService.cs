@@ -18,4 +18,8 @@ public interface ISmartTestService
     SmartTestCreateViewModel? GetTestForEdit(int id);
 
     bool UpdateTest(int id, SmartTestCreateViewModel model);
+
+    byte[] ExportResultsCsv();
+
+    byte[] ExportResultsPdf();
 }

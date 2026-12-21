@@ -9,7 +9,9 @@
         <h2 class="fw-bold mb-1">Проверка и оценяване на предадени тестове</h2>
         <p class="text-muted mb-0">Прегледайте предадените тестове, коригирайте точките на отворените въпроси или проверете код в Арената</p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="ExportCsv" class="btn btn-success">Експорт Excel (CSV)</a>
+        <a asp-action="ExportPdf" class="btn btn-danger">Експорт PDF</a>
         <a asp-area="Admin" asp-controller="Home" asp-action="Submissions" class="btn btn-outline-primary">
             Проверка на код (Арена)
         </a>
