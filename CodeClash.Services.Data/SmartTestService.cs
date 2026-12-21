@@ -916,4 +916,96 @@ public class SmartTestService : ISmartTestService
         double grade = 3.00 + ((percentage - 50.0) / 50.0) * 3.00;
         return Math.Round(Math.Clamp(grade, 2.00, 6.00), 2);
     }
+
+    public SmartTestCreateViewModel? GetTestForEdit(int id)
+    {
+        var test = this.dbContext.SmartTests
+            .Include(t => t.Questions)
+            .FirstOrDefault(t => t.Id == id);
+
+        if (test == null)
+        {
+            return null;
+        }
+
+        return new SmartTestCreateViewModel
+        {
+            Title = test.Title,
+            Subject = test.Subject,
+            Description = test.Description,
+            DurationMinutes = test.DurationMinutes,
+            ShuffleQuestions = test.ShuffleQuestions,
+            ShuffleOptions = test.ShuffleOptions,
+            QuestionTimeLimitSeconds = test.QuestionTimeLimitSeconds,
+            OneQuestionPerPage = test.OneQuestionPerPage,
+            StrictMode = test.StrictMode,
+            Questions = test.Questions
+                .OrderBy(q => q.Id)
+                .Select(q => new SmartQuestionCreateInputModel
+                {
+                    Text = q.Text,
+                    CodeSnippet = q.CodeSnippet,
+                    Type = q.Type,
+                    Points = q.Points,
+                    OptionA = q.OptionA,
+                    OptionB = q.OptionB,
+                    OptionC = q.OptionC,
+                    OptionD = q.OptionD,
+                    CorrectOptionIndex = q.CorrectOptionIndex,
+                    ExpectedOpenAnswer = q.ExpectedOpenAnswer,
+                    Explanation = q.Explanation
+                })
+                .ToList()
+        };
+    }
+
+    public bool UpdateTest(int id, SmartTestCreateViewModel model)
+    {
+        var test = this.dbContext.SmartTests
+            .Include(t => t.Questions)
+            .FirstOrDefault(t => t.Id == id);
+
+        if (test == null)
+        {
+            return false;
+        }
+
+        test.Title = model.Title.Trim();
+        test.Subject = model.Subject.Trim();
+        test.Description = model.Description?.Trim() ?? string.Empty;
+        test.DurationMinutes = Math.Clamp(model.DurationMinutes, 5, 180);
+        test.ShuffleQuestions = model.ShuffleQuestions;
+        test.ShuffleOptions = model.ShuffleOptions;
+        test.QuestionTimeLimitSeconds = model.QuestionTimeLimitSeconds is > 0
+            ? Math.Clamp(model.QuestionTimeLimitSeconds.Value, 10, 600)
+            : null;
+        test.OneQuestionPerPage = model.OneQuestionPerPage;
+        test.StrictMode = model.StrictMode;
+
+        this.dbContext.SmartQuestions.RemoveRange(test.Questions);
+
+        if (model.Questions != null)
+        {
+            foreach (var q in model.Questions.Where(x => !string.IsNullOrWhiteSpace(x.Text)))
+            {
+                test.Questions.Add(new CodeClash.Data.Models.SmartQuestion
+                {
+                    Text = q.Text.Trim(),
+                    CodeSnippet = string.IsNullOrWhiteSpace(q.CodeSnippet) ? null : q.CodeSnippet.Trim(),
+                    Type = q.Type,
+                    Points = Math.Max(1, q.Points),
+                    OptionA = q.OptionA?.Trim(),
+                    OptionB = q.OptionB?.Trim(),
+                    OptionC = q.OptionC?.Trim(),
+                    OptionD = q.OptionD?.Trim(),
+                    CorrectOptionIndex = Math.Clamp(q.CorrectOptionIndex, 0, 3),
+                    ExpectedOpenAnswer = q.ExpectedOpenAnswer?.Trim() ?? string.Empty,
+                    Explanation = string.IsNullOrWhiteSpace(q.Explanation) ? null : q.Explanation.Trim()
+                });
+            }
+        }
+
+        this.dbContext.SaveChanges();
+        return true;
+    }
 }

@@ -14,4 +14,8 @@ public interface ISmartTestService
     Task<SmartTestCreateViewModel> ParseTestFromDocumentAsync(Stream stream, string fileName);
     byte[] GenerateSampleTestDocxTemplate();
     bool UpdateAttemptQuestionScore(string attemptId, int questionNumber, int newPoints);
+
+    SmartTestCreateViewModel? GetTestForEdit(int id);
+
+    bool UpdateTest(int id, SmartTestCreateViewModel model);
 }

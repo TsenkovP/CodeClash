@@ -107,9 +107,18 @@
                         <span class="badge bg-light text-dark border">@user.SubmissionsCount</span>
                     </td>
                     <td>
-                        @if (user.IsAdmin) { <span class="badge bg-danger">Administrator</span> }
-                        @if (user.IsJudge) { <span class="badge bg-primary">Judge (Проверяващ)</span> }
-                        @if (!user.IsAdmin && !user.IsJudge) { <span class="badge bg-secondary">User</span> }
+                        @if (user.IsAdmin)
+                        {
+                            <span class="badge bg-danger">Administrator</span>
+                        }
+                        @if (user.IsJudge)
+                        {
+                            <span class="badge bg-primary">Judge (Проверяващ)</span>
+                        }
+                        @if (!user.IsAdmin && !user.IsJudge)
+                        {
+                            <span class="badge bg-secondary">User</span>
+                        }
                     </td>
                     <td class="text-end text-nowrap">
                         @if (User.IsInRole(AdminRoleName))
