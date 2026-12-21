@@ -1,0 +1,144 @@
+@using CodeClash.Web.ViewModels.SmartTest
+@model SmartTestCreateViewModel
+@{
+    ViewData["Title"] = "Създаване на SmartTest";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Създаване на нов електронен тест (SmartTest)</h2>
+        <p class="text-muted mb-0">Комбинирайте въпроси с избираем отговор и въпроси с отворен отговор</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">← Назад</a>
+</div>
+
+<form asp-action="@(ViewData["FormAction"] ?? "Create")" asp-route-id="@ViewBag.TestId" method="post">
+    <div class="card bg-white p-4 mb-4">
+        <h5 class="fw-bold mb-3">Основни параметри на теста</h5>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="Title" class="form-label fw-semibold">Заглавие на теста</label>
+                <input asp-for="Title" class="form-control" required />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Subject" class="form-label fw-semibold">Предмет / Модул</label>
+                <input asp-for="Subject" class="form-control" required />
+            </div>
+            <div class="col-md-2">
+                <label asp-for="DurationMinutes" class="form-label fw-semibold">Време (мин.)</label>
+                <input asp-for="DurationMinutes" type="number" min="5" max="180" class="form-control" required />
+            </div>
+            <div class="col-12">
+                <label asp-for="Description" class="form-label fw-semibold">Кратко описание / инструкции</label>
+                <textarea asp-for="Description" rows="2" class="form-control"></textarea>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Въпроси в теста</h5>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addQuestionCard('SingleChoice')">+ Избираем отговор</button>
+            <button type="button" class="btn btn-sm btn-outline-warning text-dark" onclick="addQuestionCard('OpenAnswer')">+ Отворен отговор</button>
+        </div>
+    </div>
+
+    
+        <div class="card border-0 bg-light p-3 mb-4 rounded-3">
+            <h5 class="fw-bold mb-3">Настройки за контролно и защита (SmartTest Exam Mode)</h5>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="form-check form-switch">
+                        <input asp-for="ShuffleQuestions" class="form-check-input" type="checkbox" id="shuffleQuestionsSwitch" />
+                        <label class="form-check-label fw-semibold" for="shuffleQuestionsSwitch">Разбърквай въпросите</label>
+                        <div class="form-text">Случаен ред на въпросите за всеки ученик.</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-check form-switch">
+                        <input asp-for="ShuffleOptions" class="form-check-input" type="checkbox" id="shuffleOptionsSwitch" />
+                        <label class="form-check-label fw-semibold" for="shuffleOptionsSwitch">Разбърквай отговорите</label>
+                        <div class="form-text">Случаен ред на вариантите А/Б/В/Г.</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-check form-switch">
+                        <input asp-for="OneQuestionPerPage" class="form-check-input" type="checkbox" id="onePerPageSwitch" />
+                        <label class="form-check-label fw-semibold" for="onePerPageSwitch">Един въпрос на страница</label>
+                        <div class="form-text">Въпросите се показват един по един.</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-check form-switch">
+                        <input asp-for="StrictMode" class="form-check-input" type="checkbox" id="strictModeSwitch" />
+                        <label class="form-check-label fw-semibold text-danger" for="strictModeSwitch">Стриктен режим (анти-преписване)</label>
+                        <div class="form-text">Забранява напускане на теста/таба. На 3-тия опит тестът се предава автоматично.</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="QuestionTimeLimitSeconds" class="form-label fw-semibold">Време за отговор на 1 въпрос (секунди)</label>
+                    <input asp-for="QuestionTimeLimitSeconds" type="number" min="0" max="600" class="form-control" placeholder="0 = без ограничение на въпрос" />
+                    <div class="form-text">Напр. 30, 45 или 60 сек. При изтичане минава на следващия въпрос.</div>
+                </div>
+            </div>
+        </div>
+
+<div id="questionsContainer">
+        @for (int i = 0; i < Model.Questions.Count; i++)
+        {
+            var q = Model.Questions[i];
+            bool isChoice = q.Type == SmartQuestionType.SingleChoice;
+            <div class="card bg-white p-4 mb-3 create-q-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="badge @(isChoice ? "bg-primary" : "bg-warning text-dark")">
+                        Въпрос #@(i + 1) — @(isChoice ? "Избираем отговор" : "Отворен отговор")
+                    </span>
+                    <div class="d-flex align-items-center gap-2">
+                        <label class="small text-muted mb-0">Точки:</label>
+                        <input type="number" name="Questions[@i].Points" value="@q.Points" min="1" max="100" class="form-control form-control-sm" style="width: 75px;" />
+                    </div>
+                </div>
+
+                <input type="hidden" name="Questions[@i].Type" value="@q.Type" />
+
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Условие на въпроса</label>
+                    <input type="text" name="Questions[@i].Text" value="@q.Text" class="form-control" placeholder="Въведете въпроса..." required />
+                </div>
+
+                @if (isChoice)
+                {
+                    <div class="row g-2 mt-1">
+                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionA" value="@q.OptionA" class="form-control form-control-sm" placeholder="Вариант А" required /></div>
+                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionB" value="@q.OptionB" class="form-control form-control-sm" placeholder="Вариант Б" required /></div>
+                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionC" value="@q.OptionC" class="form-control form-control-sm" placeholder="Вариант В" required /></div>
+                        <div class="col-md-6"><input type="text" name="Questions[@i].OptionD" value="@q.OptionD" class="form-control form-control-sm" placeholder="Вариант Г" required /></div>
+                        <div class="col-md-4 mt-2">
+                            <label class="form-label small fw-semibold">Верен вариант</label>
+                            <select name="Questions[@i].CorrectOptionIndex" class="form-select form-select-sm">
+                                <option value="0" selected="@(q.CorrectOptionIndex == 0)">Вариант А</option>
+                                <option value="1" selected="@(q.CorrectOptionIndex == 1)">Вариант Б</option>
+                                <option value="2" selected="@(q.CorrectOptionIndex == 2)">Вариант В</option>
+                                <option value="3" selected="@(q.CorrectOptionIndex == 3)">Вариант Г</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8 mt-2">
+                            <label class="form-label small fw-semibold">Обосновка / обяснение (по избор)</label>
+                            <input type="text" name="Questions[@i].Explanation" value="@q.Explanation" class="form-control form-control-sm" placeholder="Кратко обяснение към верния отговор..." />
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="mt-2">
+                        <label class="form-label small fw-semibold">Еталонен отговор / ключови думи за проверка <span class="text-muted fw-normal">(по желание)</span></label>
+                        <input type="text" name="Questions[@i].ExpectedOpenAnswer" value="@q.ExpectedOpenAnswer" class="form-control form-control-sm font-monospace"
+                               placeholder="Напр.: SELECT * FROM Employees WHERE Salary > 2000" />
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <button type="submit" class="btn btn-success btn-lg px-5 mb-5">@(ViewData["SubmitText"] ?? "Публикувай теста")</button>
+</form>
