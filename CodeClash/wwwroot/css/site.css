@@ -540,3 +540,23 @@ code, pre, .font-monospace, .ace_editor {
 [data-bs-theme="dark"] .card .text-dark:not(.btn-warning):not(.btn-outline-warning):not(.badge.bg-light):not(.badge.bg-warning):not(.badge.bg-info) {
     color: #e2e8f0 !important;
 }
+
+/* Universal dark mode table text fix */
+[data-bs-theme="dark"] .table,
+[data-bs-theme="dark"] .table tbody,
+[data-bs-theme="dark"] .table tr,
+[data-bs-theme="dark"] .table td,
+[data-bs-theme="dark"] .table td a:not(.btn):not(.badge),
+[data-bs-theme="dark"] .table td strong,
+[data-bs-theme="dark"] .table td span:not(.badge),
+.dark-mode .table,
+.dark-mode .table td,
+.dark-mode .table td a:not(.btn):not(.badge),
+.dark-theme .table,
+.dark-theme .table td,
+.dark-theme .table td a:not(.btn):not(.badge) {
+    --bs-table-color: #e2e8f0 !important;
+    --bs-table-color-state: #e2e8f0 !important;
+    --bs-table-color-type: #e2e8f0 !important;
+    color: #e2e8f0 !important;
+}
