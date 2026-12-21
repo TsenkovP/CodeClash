@@ -158,6 +158,41 @@ public class TestsController : Controller
         return RedirectToAction(nameof(Take), new { id = createdId });
     }
 
+    [HttpGet]
+    [Authorize(Roles = AdminRoleName)]
+    public IActionResult Edit(int id)
+    {
+        var model = this.smartTestService.GetTestForEdit(id);
+        if (model == null)
+        {
+            return NotFound();
+        }
+
+        ViewBag.TestId = id;
+        return View(model);
+    }
+
+    [HttpPost]
+    [Authorize(Roles = AdminRoleName)]
+    [ValidateAntiForgeryToken]
+    public IActionResult Edit(int id, SmartTestCreateViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            ViewBag.TestId = id;
+            return View(model);
+        }
+
+        bool updated = this.smartTestService.UpdateTest(id, model);
+        if (!updated)
+        {
+            return NotFound();
+        }
+
+        TempData["SuccessMessage"] = $"Тестът „{model.Title}“ беше обновен успешно!";
+        return RedirectToAction(nameof(Index));
+    }
+
     [HttpPost]
     [Authorize(Roles = AdminRoleName)]
     [ValidateAntiForgeryToken]

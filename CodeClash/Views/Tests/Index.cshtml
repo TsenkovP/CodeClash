@@ -43,6 +43,7 @@
                     <a asp-action="Take" asp-route-id="@test.Id" class="btn btn-primary flex-grow-1">Започни теста</a>
                     @if (User.IsInRole(AdminRoleName))
                     {
+                        <a asp-action="Edit" asp-route-id="@test.Id" class="btn btn-outline-warning text-dark">Редактирай</a>
                         <form asp-action="Delete" asp-route-id="@test.Id" method="post"
                               onsubmit="return confirm('Сигурни ли сте, че искате да изтриете този тест?');">
                             <button type="submit" class="btn btn-outline-danger">Изтрий</button>
