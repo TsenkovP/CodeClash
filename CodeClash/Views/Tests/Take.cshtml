@@ -377,19 +377,28 @@
             }
         })();
     
-            // --- Виртуална смяна на клавиатурна подредба (EN <-> BG Фонетична) ---
-            const bgPhoneticMap = {
-                'a':'а','b':'б','c':'ц','d':'д','e':'е','f':'ф','g':'г','h':'х','i':'и','j':'й',
-                'k':'к','l':'л','m':'м','n':'н','o':'о','p':'п','q':'я','r':'р','s':'с','t':'т',
-                'u':'у','v':'ж','w':'в','x':'ь','y':'ъ','z':'з',
-                'A':'А','B':'Б','C':'Ц','D':'Д','E':'Е','F':'Ф','G':'Г','H':'Х','I':'И','J':'Й',
-                'K':'К','L':'Л','M':'М','N':'Н','O':'О','P':'П','Q':'Я','R':'Р','S':'С','T':'Т',
-                'U':'У','V':'Ж','W':'В','X':'Ь','Y':'Ъ','Z':'З',
-                '[':'ш',']':'щ','\\':'ю','`':'ч',
-                '{':'Ш','}':'Щ','|':'Ю','~':'Ч'
+            // --- Виртуална смяна на клавиатурна подредба (EN <-> BG Фонетична по физически клавиш e.code) ---
+            const codeToEn = {
+                'KeyA':['a','A'],'KeyB':['b','B'],'KeyC':['c','C'],'KeyD':['d','D'],'KeyE':['e','E'],
+                'KeyF':['f','F'],'KeyG':['g','G'],'KeyH':['h','H'],'KeyI':['i','I'],'KeyJ':['j','J'],
+                'KeyK':['k','K'],'KeyL':['l','L'],'KeyM':['m','M'],'KeyN':['n','N'],'KeyO':['o','O'],
+                'KeyP':['p','P'],'KeyQ':['q','Q'],'KeyR':['r','R'],'KeyS':['s','S'],'KeyT':['t','T'],
+                'KeyU':['u','U'],'KeyV':['v','V'],'KeyW':['w','W'],'KeyX':['x','X'],'KeyY':['y','Y'],
+                'KeyZ':['z','Z'],
+                'BracketLeft':['[','{'],'BracketRight':[']','}'],'Backslash':['\\','|'],'Backquote':['`','~']
             };
 
-            let inputLang = 'BG'; // Начално състояние
+            const codeToBg = {
+                'KeyA':['а','А'],'KeyB':['б','Б'],'KeyC':['ц','Ц'],'KeyD':['д','Д'],'KeyE':['е','Е'],
+                'KeyF':['ф','Ф'],'KeyG':['г','Г'],'KeyH':['х','Х'],'KeyI':['и','И'],'KeyJ':['й','Й'],
+                'KeyK':['к','К'],'KeyL':['л','Л'],'KeyM':['м','М'],'KeyN':['н','Н'],'KeyO':['о','О'],
+                'KeyP':['п','П'],'KeyQ':['я','Я'],'KeyR':['р','Р'],'KeyS':['с','С'],'KeyT':['т','Т'],
+                'KeyU':['у','У'],'KeyV':['ж','Ж'],'KeyW':['в','В'],'KeyX':['ь','Ь'],'KeyY':['ъ','Ъ'],
+                'KeyZ':['з','З'],
+                'BracketLeft':['ш','Ш'],'BracketRight':['щ','Щ'],'Backslash':['ю','Ю'],'Backquote':['ч','Ч']
+            };
+
+            let inputLang = 'BG';
             const langBtn = document.getElementById('langToggleBtn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'BG' || b.textContent.trim() === 'EN');
 
             const updateLangBtn = () => {
@@ -411,7 +420,6 @@
             }
 
             document.addEventListener('keydown', (e) => {
-                if (inputLang !== 'BG') return;
                 if (e.ctrlKey || e.metaKey || e.altKey) return;
 
                 const target = e.target;
@@ -419,8 +427,12 @@
                     return;
                 }
 
-                const mapped = bgPhoneticMap[e.key];
-                if (!mapped) return;
+                const map = inputLang === 'BG' ? codeToBg : codeToEn;
+                const pair = map[e.code];
+                if (!pair) return;
+
+                const isUpper = e.shiftKey || (e.getModifierState && e.getModifierState('CapsLock'));
+                const mapped = isUpper ? pair[1] : pair[0];
 
                 e.preventDefault();
                 const start = target.selectionStart ?? target.value.length;
@@ -430,6 +442,6 @@
                 target.selectionStart = target.selectionEnd = start + mapped.length;
                 target.dispatchEvent(new Event('input', { bubbles: true }));
             });
-
+        
         </script>
 }
