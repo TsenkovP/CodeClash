@@ -35,6 +35,20 @@
         rightGroup.appendChild(btn);
     }
 
+    function focusNewQuestion(card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('border', 'border-primary', 'shadow');
+
+        const firstInput = card.querySelector('textarea, input[type="text"]');
+        if (firstInput) {
+            setTimeout(() => firstInput.focus({ preventScroll: true }), 350);
+        }
+
+        setTimeout(() => {
+            card.classList.remove('border', 'border-primary', 'shadow');
+        }, 1800);
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         const container = document.getElementById('questionsContainer');
         if (!container) return;
@@ -46,6 +60,7 @@
                 m.addedNodes.forEach(node => {
                     if (node.nodeType === 1 && node.classList.contains('create-q-card')) {
                         attachRemoveButton(node);
+                        focusNewQuestion(node);
                     }
                 });
             });
