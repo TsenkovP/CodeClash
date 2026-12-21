@@ -66,6 +66,7 @@ else
                     <th>Точки</th>
                     <th>Успеваемост</th>
                     <th>Оценка</th>
+                    <th>Опити за излизане</th>
                     <th>Дата</th>
                     <th class="text-end">Действие</th>
                 </tr>
@@ -83,6 +84,14 @@ else
                             <span class="badge @(r.BulgarianGrade >= 5.50 ? "bg-success" : (r.BulgarianGrade >= 4.00 ? "bg-primary" : (r.BulgarianGrade >= 3.00 ? "bg-warning text-dark" : "bg-danger")))">
                                 @r.BulgarianGrade.ToString("F2")
                             </span>
+                        </td>
+                        <td class="text-center">
+                            @{
+                                var exitBadgeClass = r.ExitAttempts == 0
+                                    ? "bg-success"
+                                    : (r.ExitAttempts <= 2 ? "bg-warning text-dark" : "bg-danger");
+                            }
+                            <span class="badge @exitBadgeClass">@r.ExitAttempts</span>
                         </td>
                         <td class="small text-muted">@r.SubmittedOn.ToString("dd.MM.yyyy HH:mm")</td>
                         <td class="text-end">
