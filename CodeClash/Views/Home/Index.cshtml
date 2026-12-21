@@ -2,26 +2,67 @@
 @{
     ViewData["Title"] = "Начало";
     var topTeams = ViewBag.TopTeams as IEnumerable<LeaderboardEntryViewModel> ?? Enumerable.Empty<LeaderboardEntryViewModel>();
+    int totalCompetitions = ViewBag.TotalCompetitions ?? 0;
+    int totalTeams = ViewBag.TotalTeams ?? 0;
+    int totalProblems = ViewBag.TotalProblems ?? 0;
+    int totalSmartTests = ViewBag.TotalSmartTests ?? 0;
 }
 
-<div class="p-4 p-md-5 mb-5 text-white rounded-4 shadow-sm position-relative overflow-hidden"
-     style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 48%, #4f46e5 100%);">
+<section class="cc-hero p-4 p-md-5 mb-4 text-white rounded-4 position-relative overflow-hidden">
     <div class="container-fluid py-2 position-relative">
         <span class="badge bg-white bg-opacity-10 text-white border border-white border-opacity-25 rounded-pill px-3 py-2 mb-3">
             ASP.NET Core 9.0 • Live Judge • SignalR
         </span>
-        <h1 class="display-5 fw-extrabold mb-3" style="letter-spacing: -0.03em;">CodeClash Arena</h1>
+        <h1 class="display-5 fw-bold mb-3" style="letter-spacing: -0.03em;">CodeClash Arena</h1>
         <p class="col-lg-8 fs-5 text-white-50 mb-4">
-            Модерна платформа за състезания по програмиране, отборни хакатони, автоматизирано тестване на C# и SQL задачи и класиране в реално време.
+            Модерна платформа за състезания по програмиране, отборни хакатони, автоматизирано тестване на C# и SQL задачи, електронни тестове и класиране в реално време.
         </p>
         <div class="d-flex flex-wrap gap-2">
-            <a asp-controller="Arena" asp-action="Index" class="btn btn-success btn-lg px-4">Решавай в Арената</a>
-            <a asp-controller="Tests" asp-action="Index" class="btn btn-info text-dark btn-lg px-4">Тестове (SmartTest)</a>
-            <a asp-controller="Competitions" asp-action="Index" class="btn btn-primary btn-lg px-4">Разгледай състезанията</a>
-            <a asp-controller="Leaderboard" asp-action="Index" class="btn btn-outline-light btn-lg px-4">Класиране</a>
+            <a asp-controller="Arena" asp-action="Index" class="btn btn-success btn-lg px-4 rounded-pill">Решавай в Арената</a>
+            <a asp-controller="Tests" asp-action="Index" class="btn btn-light text-dark btn-lg px-4 rounded-pill fw-semibold">Тестове (SmartTest)</a>
+            <a asp-controller="Competitions" asp-action="Index" class="btn btn-outline-light btn-lg px-4 rounded-pill">Състезания</a>
         </div>
     </div>
-</div>
+</section>
+
+<section class="row g-3 mb-5">
+    <div class="col-6 col-lg-3">
+        <a asp-controller="Competitions" asp-action="Index" class="cc-bento-stat text-decoration-none">
+            <div class="cc-bento-icon bg-primary bg-opacity-10 text-primary">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            </div>
+            <div class="cc-bento-value">@totalCompetitions</div>
+            <div class="cc-bento-label">Състезания</div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a asp-controller="Team" asp-action="Index" class="cc-bento-stat text-decoration-none">
+            <div class="cc-bento-icon bg-info bg-opacity-10 text-info">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <div class="cc-bento-value">@totalTeams</div>
+            <div class="cc-bento-label">Регистрирани отбори</div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a asp-controller="Arena" asp-action="Index" class="cc-bento-stat text-decoration-none">
+            <div class="cc-bento-icon bg-success bg-opacity-10 text-success">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </div>
+            <div class="cc-bento-value">@totalProblems</div>
+            <div class="cc-bento-label">Задачи в Арената</div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a asp-controller="Tests" asp-action="Index" class="cc-bento-stat text-decoration-none">
+            <div class="cc-bento-icon bg-warning bg-opacity-10 text-warning">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <div class="cc-bento-value">@totalSmartTests</div>
+            <div class="cc-bento-label">Електронни тестове</div>
+        </a>
+    </div>
+</section>
 
 <div class="row g-4">
     <div class="col-lg-8">
@@ -33,18 +74,18 @@
             @foreach (var comp in Model)
             {
                 <div class="col-md-6">
-                    <div class="card h-100 bg-white">
+                    <div class="card h-100 cc-surface-card">
                         <div class="card-body">
                             <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 mb-2">Отворено</span>
                             <h5 class="card-title fw-bold">@comp.Title</h5>
                             <p class="card-text text-muted small">@comp.Description</p>
                             <div class="small text-secondary mt-3">
-                                <p class="mb-1"><strong class="text-dark">Дата:</strong> @comp.EventDate.ToString("dd.MM.yyyy")</p>
-                                <p class="mb-0"><strong class="text-dark">Отбори:</strong> @comp.RegisteredTeamsCount (до @comp.MaxTeamMembers уч.)</p>
+                                <p class="mb-1"><strong>Дата:</strong> @comp.EventDate.ToString("dd.MM.yyyy")</p>
+                                <p class="mb-0"><strong>Отбори:</strong> @comp.RegisteredTeamsCount (до @comp.MaxTeamMembers уч.)</p>
                             </div>
                         </div>
                         <div class="card-footer bg-transparent border-0 pb-3 pt-0">
-                            <a asp-controller="Competitions" asp-action="Details" asp-route-id="@comp.Id" class="btn btn-sm btn-outline-primary w-100">Детайли и записване</a>
+                            <a asp-controller="Competitions" asp-action="Details" asp-route-id="@comp.Id" class="btn btn-sm btn-outline-primary w-100 rounded-pill">Детайли и записване</a>
                         </div>
                     </div>
                 </div>
@@ -57,13 +98,13 @@
             <h3 class="fw-bold mb-0">Топ 5 отбора</h3>
             <a asp-controller="Leaderboard" asp-action="Index" class="text-decoration-none small fw-semibold">Пълно класиране →</a>
         </div>
-        <div class="card bg-white overflow-hidden">
+        <div class="card cc-surface-card overflow-hidden">
             <ul class="list-group list-group-flush">
                 @foreach (var entry in topTeams)
                 {
                     <li class="list-group-item d-flex justify-content-between align-items-center py-3">
                         <div>
-                            <span class="fw-bold text-dark">#@entry.Rank @entry.TeamName</span>
+                            <span class="fw-bold">#@entry.Rank @entry.TeamName</span>
                             <div class="small text-muted">@entry.ProjectTitle</div>
                         </div>
                         <span class="badge bg-primary rounded-pill font-monospace">@entry.Score.ToString("F1") т.</span>

@@ -4,6 +4,8 @@
 @inject UserManager<ApplicationUser> UserManager
 
 <div class="cc-user-actions d-flex align-items-center gap-2 mt-2 mt-lg-0 text-nowrap">
+    <button type="button" id="ccThemeToggle" class="cc-theme-btn" title="Превключи тема" aria-label="Превключи тема"></button>
+
     @if (SignInManager.IsSignedIn(User))
     {
         var currentUser = await UserManager.GetUserAsync(User);
