@@ -138,6 +138,24 @@
     }
 </form>
 
+@if (Model.StrictMode)
+{
+    <div id="strictStartOverlay" class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
+         style="background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px); z-index: 2000;">
+        <div class="card shadow-lg border-0 p-4 text-center" style="max-width: 480px;">
+            <h4 class="fw-bold mb-2">Стриктен режим (Цял екран)</h4>
+            <p class="text-muted mb-4">
+                Този тест се провежда на цял екран (като <strong>F11</strong>).<br />
+                При натискане на бутона тестът ще премине в режим цял екран и таймерът ще стартира.
+                Излизането от екрана или смяната на таба се отчитат (на 3-тия опит тестът се предава автоматично).
+            </p>
+            <button type="button" id="startFullscreenExamBtn" class="btn btn-primary btn-lg fw-semibold px-4">
+                Започни теста на цял екран
+            </button>
+        </div>
+    </div>
+}
+
 @section Scripts {
     <script>
         (function () {
@@ -298,16 +316,36 @@
             }, 1000);
 
             if (strictMode) {
-                const requestFs = () => {
-                    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-                        document.documentElement.requestFullscreen().catch(() => {});
+                const overlay = document.getElementById('strictStartOverlay');
+                const startBtn = document.getElementById('startFullscreenExamBtn');
+                let examStarted = false;
+
+                const enterFullscreen = () => {
+                    const el = document.documentElement;
+                    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+                    if (req && !document.fullscreenElement && !document.webkitFullscreenElement) {
+                        return req.call(el).catch(() => {});
                     }
+                    return Promise.resolve();
                 };
-                document.addEventListener('click', requestFs, { once: true });
+
+                enterFullscreen().then(() => {
+                    if (document.fullscreenElement || document.webkitFullscreenElement) {
+                        examStarted = true;
+                        overlay?.classList.add('d-none');
+                    }
+                });
+
+                startBtn?.addEventListener('click', () => {
+                    enterFullscreen().finally(() => {
+                        examStarted = true;
+                        overlay?.classList.add('d-none');
+                    });
+                });
 
                 let lastPenaltyAt = 0;
                 function registerExitAttempt() {
-                    if (isSubmitting) return;
+                    if (isSubmitting || !examStarted) return;
                     const now = Date.now();
                     if (now - lastPenaltyAt < 1200) return;
                     lastPenaltyAt = now;
