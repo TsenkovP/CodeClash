@@ -62,49 +62,64 @@
         <div class="card shadow-sm p-3 mb-4">
             <form id="solveForm" asp-action="Submit" asp-route-id="@Model.Id" method="post">
                 <input type="hidden" id="sourceCodeInput" name="sourceCode" value="@Model.SourceCode" />
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="fw-bold">Редактор на код (@monacoLang.ToUpper())</span>
-                    @if (User.Identity?.IsAuthenticated == true)
-                    {
-                        <button id="submitSolutionBtn" type="submit" class="btn btn-success px-4">Изпрати решение</button>
-                    }
-                    else
-                    {
-                        <a asp-area="Identity" asp-page="/Account/Login" class="btn btn-outline-primary btn-sm">Влезте, за да изпратите</a>
-                    }
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-bold">Редактор (@monacoLang.ToUpper())</span>
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary border small d-none d-sm-inline">Ctrl+Enter</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button id="formatCodeBtn" type="button" class="btn btn-outline-secondary btn-sm" title="Подравни кода">
+                            Форматирай
+                        </button>
+                        <button id="resetCodeBtn" type="button" class="btn btn-outline-secondary btn-sm" title="Върни началния код">
+                            Нулирай
+                        </button>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <button id="submitSolutionBtn" type="submit" class="btn btn-success btn-sm px-3 fw-semibold">
+                                Изпрати решение
+                            </button>
+                        }
+                        else
+                        {
+                            <a asp-area="Identity" asp-page="/Account/Login" class="btn btn-outline-primary btn-sm">Влезте, за да изпратите</a>
+                        }
+                    </div>
                 </div>
-                <div id="monaco-editor" style="height: 380px; border: 1px solid #dee2e6; border-radius: 6px;"></div>
+                <div id="monaco-editor" style="height: 420px; border: 1px solid var(--cc-border, #dee2e6); border-radius: 8px; overflow: hidden;"></div>
             </form>
         </div>
 
         <h5 class="mb-2">Моите последни решения</h5>
-        <table class="table table-sm table-bordered bg-white shadow-sm">
-            <thead class="table-light">
-                <tr>
-                    <th>Статус</th>
-                    <th>Тестове</th>
-                    <th>Точки</th>
-                    <th>Време</th>
-                    <th>Детайли</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var sub in Model.MySubmissions)
-                {
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered bg-white shadow-sm align-middle">
+                <thead class="table-light">
                     <tr>
-                        <td>
-                            <span class="badge @(sub.Status == SubmissionStatus.Accepted ? "bg-success" : "bg-danger")">
-                                @sub.Status
-                            </span>
-                        </td>
-                        <td>@sub.PassedTests / @sub.TotalTests</td>
-                        <td class="fw-bold">@sub.EarnedPoints т.</td>
-                        <td>@sub.ExecutionTimeMs ms</td>
-                        <td class="small" style="white-space: pre-line;">@sub.FeedbackMessage</td>
+                        <th>Статус</th>
+                        <th>Тестове</th>
+                        <th>Точки</th>
+                        <th>Време</th>
+                        <th>Детайли</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var sub in Model.MySubmissions)
+                    {
+                        <tr>
+                            <td>
+                                <span class="badge @(sub.Status == SubmissionStatus.Accepted ? "bg-success" : "bg-danger")">
+                                    @sub.Status
+                                </span>
+                            </td>
+                            <td class="font-monospace">@sub.PassedTests / @sub.TotalTests</td>
+                            <td class="fw-bold font-monospace">@sub.EarnedPoints т.</td>
+                            <td class="font-monospace">@sub.ExecutionTimeMs ms</td>
+                            <td class="small" style="white-space: pre-line;">@sub.FeedbackMessage</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
@@ -114,17 +129,55 @@
         require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs' } });
         require(['vs/editor/editor.main'], function () {
             const hiddenInput = document.getElementById('sourceCodeInput');
+            const initialCode = hiddenInput.value;
+            const solveForm = document.getElementById('solveForm');
+            const submitBtn = document.getElementById('submitSolutionBtn');
+
+            const getMonacoTheme = () =>
+                document.documentElement.getAttribute('data-theme') === 'dark' ? 'vs-dark' : 'vs';
+
             const editor = monaco.editor.create(document.getElementById('monaco-editor'), {
-                value: hiddenInput.value,
+                value: initialCode,
                 language: '@monacoLang',
-                theme: 'vs-dark',
+                theme: getMonacoTheme(),
                 automaticLayout: true,
                 fontSize: 14,
-                minimap: { enabled: false }
+                fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+                fontLigatures: true,
+                minimap: { enabled: false },
+                scrollBeyondLastLine: false,
+                smoothScrolling: true,
+                padding: { top: 10, bottom: 10 },
+                tabSize: 4
             });
 
-            document.getElementById('solveForm').addEventListener('submit', function () {
+            const observer = new MutationObserver(() => {
+                monaco.editor.setTheme(getMonacoTheme());
+            });
+            observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+            editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, function () {
+                if (submitBtn && !submitBtn.disabled) {
+                    solveForm.requestSubmit();
+                }
+            });
+
+            document.getElementById('formatCodeBtn')?.addEventListener('click', function () {
+                editor.getAction('editor.action.formatDocument')?.run();
+            });
+
+            document.getElementById('resetCodeBtn')?.addEventListener('click', function () {
+                if (confirm('Да се върне ли началният код? Незапазените промени ще бъдат изгубени.')) {
+                    editor.setValue(initialCode);
+                }
+            });
+
+            solveForm.addEventListener('submit', function () {
                 hiddenInput.value = editor.getValue();
+                if (submitBtn && !submitBtn.disabled) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Проверява се...';
+                }
             });
         });
 
@@ -162,7 +215,7 @@
                     banner.className = `alert ${isUrgent ? 'alert-danger' : 'alert-info'} d-flex justify-content-between align-items-center shadow-sm mb-3`;
                     labelEl.textContent = 'Оставащо време до края на рунда:';
                     clockEl.textContent = formatDuration(remaining);
-                    if (submitBtn) {
+                    if (submitBtn && !submitBtn.innerHTML.includes('spinner-border')) {
                         submitBtn.disabled = false;
                         submitBtn.textContent = 'Изпрати решение';
                     }
@@ -172,7 +225,7 @@
                     clockEl.textContent = '00:00:00';
                     if (submitBtn) {
                         submitBtn.disabled = true;
-                        submitBtn.className = 'btn btn-secondary px-4';
+                        submitBtn.className = 'btn btn-secondary btn-sm px-3';
                         submitBtn.textContent = 'Рундът приключи';
                     }
                 }
