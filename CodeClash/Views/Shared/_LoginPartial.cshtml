@@ -12,7 +12,7 @@
             : (User.Identity?.Name?.Split('@')[0] ?? "Профил");
         string initial = shortName.Length > 0 ? shortName[..1].ToUpperInvariant() : "U";
 
-        <a class="cc-user-chip text-decoration-none" asp-area="Identity" asp-page="/Account/Manage/Index" title="Управление на профила">
+        <a class="cc-user-chip text-decoration-none" asp-area="" asp-controller="Profile" asp-action="Index" title="Моите резултати и профил">
             <span class="cc-user-avatar">@initial</span>
             <span class="cc-user-name">@shortName</span>
         </a>

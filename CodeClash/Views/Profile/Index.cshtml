@@ -1,0 +1,168 @@
+@model CodeClash.Web.ViewModels.Profile.MyResultsViewModel
+@{
+    ViewData["Title"] = "Моите резултати";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-3 py-1 mb-2">
+            Лично табло
+        </span>
+        <h2 class="fw-bold mb-1">@Model.FullName</h2>
+        <p class="text-muted mb-0">
+            @Model.Email
+            @if (!string.IsNullOrWhiteSpace(Model.Organization))
+            {
+                <span>• @Model.Organization</span>
+            }
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-area="Identity" asp-page="/Account/Manage/Index" class="btn btn-outline-secondary btn-sm">Настройки на профила</a>
+        <a asp-controller="Arena" asp-action="Index" class="btn btn-primary btn-sm">Към Арената</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white p-3">
+            <div class="small">Точки от Арена (най-добри)</div>
+            <div class="fs-2 fw-bold font-monospace">@Model.TotalArenaPoints</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white p-3">
+            <div class="small">Напълно решени задачи</div>
+            <div class="fs-2 fw-bold font-monospace">@Model.AcceptedArenaSubmissions</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-dark text-white p-3">
+            <div class="small">Предадени тестове (SmartTest)</div>
+            <div class="fs-2 fw-bold font-monospace">@Model.TestResults.Count</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-dark p-3">
+            <div class="small fw-bold">Мои отбори</div>
+            <div class="fs-2 fw-bold font-monospace">@Model.Teams.Count</div>
+        </div>
+    </div>
+</div>
+
+<h4 class="fw-bold mb-3">Моите решения в Арената</h4>
+@if (!Model.ArenaSubmissions.Any())
+{
+    <div class="card bg-white p-4 text-center text-muted mb-5">
+        Все още нямаш предадени решения в Арената.
+        <div class="mt-2"><a asp-controller="Arena" asp-action="Index" class="btn btn-sm btn-primary">Реши първата си задача</a></div>
+    </div>
+}
+else
+{
+    <div class="table-responsive bg-white mb-5">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Задача</th>
+                    <th>Език</th>
+                    <th>Тестове</th>
+                    <th>Точки</th>
+                    <th>Статус</th>
+                    <th>Дата</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.ArenaSubmissions)
+                {
+                    <tr>
+                        <td class="fw-semibold">
+                            <a asp-controller="Arena" asp-action="Solve" asp-route-id="@s.ProblemId" class="text-decoration-none">
+                                @s.ProblemTitle
+                            </a>
+                        </td>
+                        <td><span class="badge bg-light text-dark border">@s.Language</span></td>
+                        <td class="font-monospace">@s.PassedTests / @s.TotalTests</td>
+                        <td class="font-monospace"><strong>@s.EarnedPoints</strong> / @s.MaxPoints т.</td>
+                        <td>
+                            <span class="badge @(s.EarnedPoints == s.MaxPoints && s.MaxPoints > 0 ? "bg-success" : "bg-warning text-dark")">
+                                @s.Status
+                            </span>
+                        </td>
+                        <td class="small text-muted">@s.SubmittedOn.ToString("dd.MM.yyyy HH:mm")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<h4 class="fw-bold mb-3">Моите резултати от тестове (SmartTest)</h4>
+@if (!Model.TestResults.Any())
+{
+    <div class="card bg-white p-4 text-center text-muted mb-5">
+        Все още нямаш решени тестове.
+        <div class="mt-2"><a asp-controller="Tests" asp-action="Index" class="btn btn-sm btn-outline-primary">Разгледай тестовете</a></div>
+    </div>
+}
+else
+{
+    <div class="table-responsive bg-white mb-5">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Тест</th>
+                    <th>Точки</th>
+                    <th>Успеваемост</th>
+                    <th>Оценка</th>
+                    <th>Дата</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in Model.TestResults)
+                {
+                    <tr>
+                        <td class="fw-semibold">@t.TestTitle</td>
+                        <td class="font-monospace"><strong>@t.EarnedPoints</strong> / @t.MaxPoints т.</td>
+                        <td>@t.Percentage.ToString("F1")%</td>
+                        <td>
+                            <span class="badge @(t.BulgarianGrade >= 5.50 ? "bg-success" : (t.BulgarianGrade >= 4.00 ? "bg-primary" : "bg-warning text-dark"))">
+                                @t.BulgarianGrade.ToString("F2")
+                            </span>
+                        </td>
+                        <td class="small text-muted">@t.SubmittedOn.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="text-end">
+                            <a asp-controller="Tests" asp-action="Result" asp-route-id="@t.AttemptId" class="btn btn-sm btn-outline-primary">Разбор</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (Model.Teams.Any())
+{
+    <h4 class="fw-bold mb-3">Моите отбори</h4>
+    <div class="row g-3 mb-4">
+        @foreach (var team in Model.Teams)
+        {
+            <div class="col-md-6">
+                <div class="card bg-white p-3 d-flex flex-row justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-bold">@team.Name</div>
+                        <div class="small text-muted">@team.CompetitionTitle</div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        @if (team.Score.HasValue)
+                        {
+                            <span class="badge bg-primary">@team.Score.Value.ToString("F1") т.</span>
+                        }
+                        <a asp-controller="Team" asp-action="Details" asp-route-id="@team.Id" class="btn btn-sm btn-outline-primary">Детайли</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
