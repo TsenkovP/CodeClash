@@ -32,7 +32,32 @@
 else
 {
     <div class="table-responsive bg-white">
-        <table class="table table-hover align-middle mb-0">
+        
+<div class="card mb-3 border-0 shadow-sm">
+    <div class="card-body py-2">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input type="text" id="reviewFilterSearch" class="form-control form-control-sm" placeholder="Търсене по ученик или протокол..." />
+            </div>
+            <div class="col-md-4">
+                <select id="reviewFilterTest" class="form-select form-select-sm">
+                    <option value="">Всички тестове</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <input type="date" id="reviewFilterDate" class="form-control form-control-sm" title="Филтър по дата" />
+            </div>
+            <div class="col-md-1 text-end">
+                <button type="button" id="reviewFilterReset" class="btn btn-sm btn-outline-secondary w-100" title="Изчисти филтрите">✕</button>
+            </div>
+        </div>
+        <div class="mt-1 small text-muted">
+            Показани: <strong id="reviewVisibleCount">0</strong> от <strong id="reviewTotalCount">0</strong>
+        </div>
+    </div>
+</div>
+
+<table class="table table-hover align-middle mb-0">
             <thead class="table-dark">
                 <tr>
                     <th>Протокол</th>
@@ -68,4 +93,79 @@ else
             </tbody>
         </table>
     </div>
+}
+
+
+@section Scripts {
+<script>
+    (function () {
+        const searchInput = document.getElementById('reviewFilterSearch');
+        const testSelect = document.getElementById('reviewFilterTest');
+        const dateInput = document.getElementById('reviewFilterDate');
+        const resetBtn = document.getElementById('reviewFilterReset');
+        const visibleCountEl = document.getElementById('reviewVisibleCount');
+        const totalCountEl = document.getElementById('reviewTotalCount');
+
+        const rows = Array.from(document.querySelectorAll('table tbody tr'));
+        if (!rows.length) return;
+
+        // Попълваме уникалните тестове в dropdown-а (колона 3 / индекс 2: ТЕСТ)
+        const testNames = new Set();
+        rows.forEach(row => {
+            const testCell = row.cells[2];
+            if (testCell) {
+                const name = testCell.textContent.trim();
+                if (name) testNames.add(name);
+            }
+        });
+        Array.from(testNames).sort().forEach(name => {
+            const opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            testSelect.appendChild(opt);
+        });
+
+        totalCountEl.textContent = rows.length;
+
+        function applyFilters() {
+            const q = (searchInput.value || '').trim().toLowerCase();
+            const selectedTest = (testSelect.value || '').trim();
+            const selectedDate = dateInput.value; // YYYY-MM-DD
+            let dateFormatted = '';
+            if (selectedDate) {
+                const parts = selectedDate.split('-');
+                dateFormatted = `${parts[2]}.${parts[1]}.${parts[0]}`; // dd.MM.yyyy
+            }
+
+            let visible = 0;
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                const testText = row.cells[2] ? row.cells[2].textContent.trim() : '';
+                const dateText = row.cells[6] ? row.cells[6].textContent.trim() : '';
+
+                const matchSearch = !q || text.includes(q);
+                const matchTest = !selectedTest || testText === selectedTest;
+                const matchDate = !dateFormatted || dateText.includes(dateFormatted);
+
+                const show = matchSearch && matchTest && matchDate;
+                row.style.display = show ? '' : 'none';
+                if (show) visible++;
+            });
+
+            visibleCountEl.textContent = visible;
+        }
+
+        searchInput.addEventListener('input', applyFilters);
+        testSelect.addEventListener('change', applyFilters);
+        dateInput.addEventListener('change', applyFilters);
+        resetBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            testSelect.value = '';
+            dateInput.value = '';
+            applyFilters();
+        });
+
+        applyFilters();
+    })();
+</script>
 }
