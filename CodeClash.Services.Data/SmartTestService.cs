@@ -24,6 +24,69 @@ public class SmartTestService : ISmartTestService
 
     private void EnsureSeeded()
     {
+        if (this.dbContext.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            this.dbContext.Database.ExecuteSqlRaw(@"
+                CREATE TABLE IF NOT EXISTS ""SmartTests"" (
+                    ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_SmartTests"" PRIMARY KEY AUTOINCREMENT,
+                    ""Title"" TEXT NOT NULL,
+                    ""Subject"" TEXT NOT NULL,
+                    ""Description"" TEXT NOT NULL,
+                    ""DurationMinutes"" INTEGER NOT NULL,
+                    ""ShuffleQuestions"" INTEGER NOT NULL DEFAULT 0,
+                    ""ShuffleOptions"" INTEGER NOT NULL DEFAULT 0,
+                    ""QuestionTimeLimitSeconds"" INTEGER NULL,
+                    ""OneQuestionPerPage"" INTEGER NOT NULL DEFAULT 0,
+                    ""StrictMode"" INTEGER NOT NULL DEFAULT 0,
+                    ""CreatedOn"" TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS ""SmartQuestions"" (
+                    ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_SmartQuestions"" PRIMARY KEY AUTOINCREMENT,
+                    ""SmartTestId"" INTEGER NOT NULL,
+                    ""Text"" TEXT NOT NULL,
+                    ""CodeSnippet"" TEXT NULL,
+                    ""Type"" INTEGER NOT NULL,
+                    ""Points"" INTEGER NOT NULL,
+                    ""OptionA"" TEXT NULL,
+                    ""OptionB"" TEXT NULL,
+                    ""OptionC"" TEXT NULL,
+                    ""OptionD"" TEXT NULL,
+                    ""CorrectOptionIndex"" INTEGER NOT NULL,
+                    ""ExpectedOpenAnswer"" TEXT NOT NULL,
+                    ""Explanation"" TEXT NULL,
+                    CONSTRAINT ""FK_SmartQuestions_SmartTests_SmartTestId"" FOREIGN KEY (""SmartTestId"") REFERENCES ""SmartTests"" (""Id"") ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS ""SmartTestAttempts"" (
+                    ""Id"" TEXT NOT NULL CONSTRAINT ""PK_SmartTestAttempts"" PRIMARY KEY,
+                    ""SmartTestId"" INTEGER NOT NULL,
+                    ""TestTitle"" TEXT NOT NULL,
+                    ""StudentName"" TEXT NOT NULL,
+                    ""SubmittedOn"" TEXT NOT NULL,
+                    ""TimeSpentSeconds"" INTEGER NOT NULL,
+                    ""ExitAttempts"" INTEGER NOT NULL DEFAULT 0,
+                    ""EarnedPoints"" INTEGER NOT NULL,
+                    ""MaxPoints"" INTEGER NOT NULL,
+                    ""Percentage"" REAL NOT NULL,
+                    ""BulgarianGrade"" REAL NOT NULL,
+                    CONSTRAINT ""FK_SmartTestAttempts_SmartTests_SmartTestId"" FOREIGN KEY (""SmartTestId"") REFERENCES ""SmartTests"" (""Id"") ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS ""SmartQuestionAnswers"" (
+                    ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_SmartQuestionAnswers"" PRIMARY KEY AUTOINCREMENT,
+                    ""SmartTestAttemptId"" TEXT NOT NULL,
+                    ""Number"" INTEGER NOT NULL,
+                    ""QuestionText"" TEXT NOT NULL,
+                    ""CodeSnippet"" TEXT NULL,
+                    ""Type"" INTEGER NOT NULL,
+                    ""UserAnswer"" TEXT NOT NULL,
+                    ""CorrectAnswer"" TEXT NOT NULL,
+                    ""Explanation"" TEXT NULL,
+                    ""EarnedPoints"" INTEGER NOT NULL,
+                    ""MaxPoints"" INTEGER NOT NULL,
+                    CONSTRAINT ""FK_SmartQuestionAnswers_SmartTestAttempts_SmartTestAttemptId"" FOREIGN KEY (""SmartTestAttemptId"") REFERENCES ""SmartTestAttempts"" (""Id"") ON DELETE CASCADE
+                );
+            ");
+        }
+
         if (this.dbContext.SmartTests.Any())
         {
             return;
