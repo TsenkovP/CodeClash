@@ -29,7 +29,7 @@
             const main = document.querySelector('main') || document.body;
             const titleEl = document.querySelector('h1, h2, h3');
             const title = titleEl ? titleEl.textContent.trim() : '';
-            const snippet = (main.innerText || '').slice(0, 2000);
+            const snippet = (main.innerText || '').slice(0, 800);
             return title ? `${title}
 ${snippet}` : snippet;
         }

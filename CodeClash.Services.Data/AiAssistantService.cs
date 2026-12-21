@@ -31,7 +31,7 @@ public class AiAssistantService : IAiAssistantService
 
         var systemInstruction = mode == "student"
             ? "Ти си търпелив и ясен учебен AI асистент за ученици в платформата SmartTest. Обяснявай кратко, на български език, защо даден отговор е грешен и как се стига до верния. Не решавай вместо ученика по време на тест."
-            : "Ти си експертен AI асистент за учители в платформата SmartTest. Помагай на български език за генериране на тестови въпроси (затворени и отворени), преформулиране на условия, предлагане на верни отговори и анализ на резултати.";
+            : "Ти си експертен AI асистент за учители в платформата SmartTest. Помагай на български език за генериране на тестови въпроси (затворени и отворени), преформулиране на условия, предлагане на верни отговори и анализ на резултати. Отговаряй кратко, стегнато и директно.";
 
         var fullPrompt = string.IsNullOrWhiteSpace(context)
             ? prompt
@@ -54,13 +54,15 @@ public class AiAssistantService : IAiAssistantService
             generationConfig = new
             {
                 temperature = 0.6,
-                maxOutputTokens = 1024
+                maxOutputTokens = 512
             }
         };
 
         try
         {
-            using var response = await _httpClient.PostAsJsonAsync(url, payload, cancellationToken);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
+            using var response = await _httpClient.PostAsJsonAsync(url, payload, cts.Token);
             if (!response.IsSuccessStatusCode)
             {
                 var err = await response.Content.ReadAsStringAsync(cancellationToken);
