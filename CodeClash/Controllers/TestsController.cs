@@ -1,3 +1,4 @@
+using CodeClash.Services.Data.Contracts;
 using CodeClash.Services.Data.Interfaces;
 using CodeClash.Web.ViewModels.SmartTest;
 using Microsoft.AspNetCore.Authorization;
@@ -244,6 +245,34 @@ public class TestsController : Controller
         byte[] bytes = this.smartTestService.ExportResultsPdf();
         string fileName = $"SmartTest_Results_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
         return File(bytes, "application/pdf", fileName);
-    }
+    
+        }
+
+
+        [HttpPost]
+        public async Task<IActionResult> AskAi(
+            [FromBody] AiAskRequest request,
+            [FromServices] IAiAssistantService aiService,
+            CancellationToken cancellationToken)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.Prompt))
+            {
+                return BadRequest(new { answer = "Моля, въведете въпрос." });
+            }
+
+            var mode = string.Equals(request.Mode, "student", StringComparison.OrdinalIgnoreCase)
+                ? "student"
+                : "teacher";
+
+            var answer = await aiService.AskAsync(request.Prompt, mode, request.Context, cancellationToken);
+            return Ok(new { answer });
+        }
+
+        public class AiAskRequest
+        {
+            public string Prompt { get; set; } = string.Empty;
+            public string Mode { get; set; } = "teacher";
+            public string? Context { get; set; }
+        }
 
 }

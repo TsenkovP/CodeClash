@@ -61,3 +61,6 @@
 }
 
 <script src="~/js/smarttest-editor.js" asp-append-version="true"></script>
+
+@{ ViewData["AiMode"] = "teacher"; }
+@await Html.PartialAsync("_AiAssistantPartial")

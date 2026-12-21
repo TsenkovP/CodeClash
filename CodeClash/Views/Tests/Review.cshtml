@@ -178,3 +178,6 @@ else
     })();
 </script>
 }
+
+@{ ViewData["AiMode"] = "teacher"; }
+@await Html.PartialAsync("_AiAssistantPartial")

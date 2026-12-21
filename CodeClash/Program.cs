@@ -1,3 +1,4 @@
+using CodeClash.Services.Data.Contracts;
 using CodeClash.Hubs;
 using CodeClash.Data;
 using CodeClash.Data.Models;
@@ -97,6 +98,8 @@ if (File.Exists(arialFontPath))
     using var fontStream = File.OpenRead(arialFontPath);
     QuestPDF.Drawing.FontManager.RegisterFontFromStream(fontStream);
 }
+
+builder.Services.AddHttpClient<IAiAssistantService, AiAssistantService>();
 
 var app = builder.Build();
 

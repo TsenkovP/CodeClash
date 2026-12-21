@@ -1,0 +1,35 @@
+@{
+    var aiMode = (ViewData["AiMode"] as string) ?? "teacher";
+    var aiTitle = aiMode == "student" ? "AI Помощник за ученика" : "AI Асистент за учителя";
+    var aiPlaceholder = aiMode == "student"
+        ? "Попитай защо даден отговор е грешен..."
+        : "Напр.: Създай 3 въпроса за цикли в C#...";
+}
+
+<div id="smartTestAiWidget" data-mode="@aiMode" style="position: fixed; bottom: 20px; right: 20px; z-index: 1050;">
+    <button id="aiToggleBtn" type="button" class="btn btn-primary rounded-pill shadow-lg px-3 py-2 d-flex align-items-center gap-2">
+        <span>✨</span>
+        <span class="fw-semibold">AI Асистент</span>
+    </button>
+
+    <div id="aiChatPanel" class="card shadow-lg border-0 d-none mt-2" style="width: 340px; max-width: calc(100vw - 40px); height: 420px;">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-2">
+            <span class="fw-semibold small">@aiTitle</span>
+            <button id="aiCloseBtn" type="button" class="btn-close btn-close-white btn-sm" aria-label="Затвори"></button>
+        </div>
+        <div id="aiMessages" class="card-body overflow-auto d-flex flex-column gap-2 p-2 bg-light" style="font-size: 0.9rem;">
+            <div class="p-2 rounded bg-white border align-self-start" style="max-width: 90%;">
+                @(aiMode == "student"
+                    ? "Здравей! Прегледай резултатите си и ме попитай за всеки въпрос, който искаш да разбереш по-добре."
+                    : "Здравей! Мога да ти помогна с генериране на въпроси, варианти на отговори, преформулиране или идеи за проверка.")
+            </div>
+        </div>
+        <div class="card-footer p-2 bg-white">
+            <form id="aiChatForm" class="d-flex gap-2">
+                <input id="aiPromptInput" type="text" class="form-control form-control-sm" placeholder="@aiPlaceholder" autocomplete="off" />
+                <button id="aiSendBtn" type="submit" class="btn btn-sm btn-primary">Прати</button>
+            </form>
+        </div>
+    </div>
+</div>
+<script src="~/js/smarttest-ai.js" asp-append-version="true"></script>

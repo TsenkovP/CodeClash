@@ -119,3 +119,6 @@
     <a asp-action="Take" asp-route-id="@Model.TestId" class="btn btn-outline-primary">Реши отново</a>
     <a asp-action="Index" class="btn btn-primary">Всички тестове</a>
 </div>
+
+@{ ViewData["AiMode"] = "student"; }
+@await Html.PartialAsync("_AiAssistantPartial")
