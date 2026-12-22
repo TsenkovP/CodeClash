@@ -100,6 +100,16 @@
             }
 
             @if (User.IsInRole(AdminRoleName) || User.IsInRole(JudgeRoleName))
+{
+    <div class="mb-3 d-flex align-items-center gap-2">
+        <button type="button" id="btnAiGradeAll" class="btn btn-success btn-sm btn-ai-grade-all">
+            ✨ AI проверка на целия тест
+        </button>
+        <span id="aiGradeAllStatus" class="small text-muted"></span>
+    </div>
+}
+
+@if (User.IsInRole(AdminRoleName) || User.IsInRole(JudgeRoleName))
             {
                 <form asp-action="UpdateQuestionScore" method="post" class="mt-3 pt-2 border-top d-flex align-items-center gap-2 flex-wrap">
                     <input type="hidden" name="attemptId" value="@Model.AttemptId" />
@@ -135,31 +145,30 @@
 
 <script>
 (function () {
-    document.addEventListener('click', async (e) => {
-        const btn = e.target.closest('.btn-ai-grade');
-        if (!btn) return;
-
+    async function gradeSingleButton(btn) {
         const form = btn.closest('form');
+        if (!form) return false;
         const pointsInput = form.querySelector('input[name="newPoints"]');
         const commentBox = form.querySelector('.ai-grade-comment');
         const maxPoints = Number(btn.dataset.maxPoints) || 0;
 
-        const prompt = [
-            `Въпрос: ${btn.dataset.question || ''}`,
-            btn.dataset.code ? `Код:
-${btn.dataset.code}` : '',
-            `Еталонен отговор: ${btn.dataset.correctAnswer || ''}`,
-            `Отговор на ученика: ${btn.dataset.userAnswer || ''}`,
-            `Максимални точки: ${maxPoints}`
-        ].filter(Boolean).join('
-');
+        const parts = [
+            'Въпрос: ' + (btn.dataset.question || ''),
+            btn.dataset.code ? ('Код:\n' + btn.dataset.code) : '',
+            'Еталонен отговор: ' + (btn.dataset.correctAnswer || ''),
+            'Отговор на ученика: ' + (btn.dataset.userAnswer || ''),
+            'Максимални точки: ' + maxPoints
+        ].filter(Boolean);
 
+        const prompt = parts.join('\n');
         const originalText = btn.textContent;
         btn.disabled = true;
         btn.textContent = 'Оценявам...';
-        commentBox.classList.remove('d-none', 'text-danger');
-        commentBox.classList.add('text-muted');
-        commentBox.textContent = 'AI анализира отговора...';
+        if (commentBox) {
+            commentBox.classList.remove('d-none', 'text-danger');
+            commentBox.classList.add('text-muted');
+            commentBox.textContent = 'AI анализира отговора...';
+        }
 
         try {
             const res = await fetch('/Tests/AskAi', {
@@ -187,14 +196,48 @@ ${btn.dataset.code}` : '',
             if (pointsInput) {
                 pointsInput.value = safePoints;
             }
-            commentBox.innerHTML = `<strong>AI предложение (${safePoints}/${maxPoints} т.):</strong> ${parsed.comment || ''}`;
+            if (commentBox) {
+                commentBox.innerHTML = '<strong>AI предложение (' + safePoints + '/' + maxPoints + ' т.):</strong> ' + (parsed.comment || '');
+            }
+            return true;
         } catch (err) {
-            commentBox.classList.remove('text-muted');
-            commentBox.classList.add('text-danger');
-            commentBox.textContent = 'Не успях да получа оценка от AI. Опитай отново.';
+            if (commentBox) {
+                commentBox.classList.remove('text-muted');
+                commentBox.classList.add('text-danger');
+                commentBox.textContent = 'Не успях да получа оценка от AI. Опитай отново.';
+            }
+            return false;
         } finally {
             btn.disabled = false;
             btn.textContent = originalText;
+        }
+    }
+
+    document.addEventListener('click', async (e) => {
+        const singleBtn = e.target.closest('.btn-ai-grade');
+        if (singleBtn) {
+            await gradeSingleButton(singleBtn);
+            return;
+        }
+
+        const allBtn = e.target.closest('#btnAiGradeAll');
+        if (allBtn) {
+            const buttons = Array.from(document.querySelectorAll('.btn-ai-grade'));
+            const status = document.getElementById('aiGradeAllStatus');
+            if (buttons.length === 0) {
+                if (status) status.textContent = 'Няма въпроси за AI проверка.';
+                return;
+            }
+
+            allBtn.disabled = true;
+            let done = 0;
+            for (const btn of buttons) {
+                done++;
+                if (status) status.textContent = 'Проверявам въпрос ' + done + ' от ' + buttons.length + '...';
+                await gradeSingleButton(btn);
+            }
+            if (status) status.textContent = 'Готово! Прегледай предложените точки и натисни „Запази точките“ за всеки въпрос.';
+            allBtn.disabled = false;
         }
     });
 })();
