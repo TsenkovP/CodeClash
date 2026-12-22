@@ -62,6 +62,9 @@
             <button type="button" id="btnAiGradeAll" class="btn btn-success btn-sm">
                 ✨ AI проверка на целия тест
             </button>
+            <button type="button" id="btnAiSaveAll" class="btn btn-primary btn-sm">
+                💾 Запази всички точки
+            </button>
         </div>
     }
 </div>
@@ -241,6 +244,51 @@
             }
             if (status) status.textContent = 'Готово! Прегледай предложените точки и натисни „Запази точките“ за всеки въпрос.';
             allBtn.disabled = false;
+        }
+
+        const saveAllBtn = e.target.closest('#btnAiSaveAll');
+        if (saveAllBtn) {
+            const forms = Array.from(document.querySelectorAll('form[action*="UpdateQuestionScore"]'));
+            const status = document.getElementById('aiGradeAllStatus');
+            if (forms.length === 0) {
+                if (status) status.textContent = 'Няма форми за запис на точки.';
+                return;
+            }
+
+            saveAllBtn.disabled = true;
+            const gradeAllBtn = document.getElementById('btnAiGradeAll');
+            if (gradeAllBtn) gradeAllBtn.disabled = true;
+
+            let saved = 0;
+            let failed = 0;
+
+            for (let i = 0; i < forms.length; i++) {
+                const form = forms[i];
+                if (status) status.textContent = 'Записвам въпрос ' + (i + 1) + ' от ' + forms.length + '...';
+                try {
+                    const formData = new FormData(form);
+                    const resp = await fetch(form.action, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    if (resp.ok) {
+                        saved++;
+                    } else {
+                        failed++;
+                    }
+                } catch (err) {
+                    failed++;
+                }
+            }
+
+            if (failed === 0) {
+                if (status) status.textContent = '✅ Записани са всички ' + saved + ' въпроса. Презареждам...';
+                setTimeout(() => window.location.reload(), 600);
+            } else {
+                if (status) status.textContent = 'Записани: ' + saved + ', грешки: ' + failed + '.';
+                saveAllBtn.disabled = false;
+                if (gradeAllBtn) gradeAllBtn.disabled = false;
+            }
         }
     });
 })();
