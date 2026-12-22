@@ -13,13 +13,12 @@
         const sendBtn = document.getElementById('aiSendBtn');
         const insertBtn = document.getElementById('aiInsertQuestionBtn');
 
-        // Показваме бутона за вмъкване само на страници с редактора (Create / Edit)
         if (insertBtn && typeof window.addQuestionCard === 'function') {
             insertBtn.classList.remove('d-none');
         }
 
         function escapeHtml(text) {
-            return text
+            return String(text ?? '')
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
@@ -68,30 +67,47 @@
             if (el) el.value = value;
         }
 
-        function fillQuestionCard(q) {
-            const qType = q.type === 'OpenAnswer' ? 'OpenAnswer' : 'SingleChoice';
+        function normalizeKeys(obj) {
+            const normalized = {};
+            if (!obj || typeof obj !== 'object') return normalized;
+            for (const [k, v] of Object.entries(obj)) {
+                normalized[k.toLowerCase().replace(/[^a-z0-9]/g, '')] = v;
+            }
+            return normalized;
+        }
+
+        function fillQuestionCard(rawQ) {
+            const q = normalizeKeys(rawQ);
+            const rawType = String(q.type || 'SingleChoice').toLowerCase();
+            const qType = rawType.includes('open') ? 'OpenAnswer' : 'SingleChoice';
+
             window.addQuestionCard(qType);
 
             const cards = document.querySelectorAll('.create-q-card');
             const card = cards[cards.length - 1];
             if (!card) return false;
 
-            setField(card, 'Text', q.text || '');
-            setField(card, 'Points', q.points || 5);
+            const text = q.text || q.question || q.prompt || q.title || '';
+            const points = q.points || 5;
+
+            setField(card, 'Text', text);
+            setField(card, 'Points', points);
 
             if (qType === 'SingleChoice') {
-                setField(card, 'OptionA', q.optionA || '');
-                setField(card, 'OptionB', q.optionB || '');
-                setField(card, 'OptionC', q.optionC || '');
-                setField(card, 'OptionD', q.optionD || '');
-                setField(card, 'CorrectOptionIndex', String(q.correctOptionIndex ?? 0));
-                setField(card, 'Explanation', q.explanation || '');
+                const opts = Array.isArray(q.options) ? q.options : [];
+                setField(card, 'OptionA', q.optiona || q.a || opts[0] || '');
+                setField(card, 'OptionB', q.optionb || q.b || opts[1] || '');
+                setField(card, 'OptionC', q.optionc || q.c || opts[2] || '');
+                setField(card, 'OptionD', q.optiond || q.d || opts[3] || '');
+                const correctIdx = q.correctoptionindex ?? q.correctindex ?? q.correct ?? 0;
+                setField(card, 'CorrectOptionIndex', String(correctIdx));
+                setField(card, 'Explanation', q.explanation || q.rationale || '');
             } else {
-                setField(card, 'ExpectedOpenAnswer', q.expectedOpenAnswer || '');
+                setField(card, 'ExpectedOpenAnswer', q.expectedopenanswer || q.expectedanswer || q.answer || '');
             }
 
             card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            return true;
+            return text || true;
         }
 
         toggleBtn.addEventListener('click', () => {
@@ -162,18 +178,19 @@
                     const rawAnswer = (data.answer || '').trim();
                     const firstBrace = rawAnswer.indexOf('{');
                     const lastBrace = rawAnswer.lastIndexOf('}');
-                    const jsonText = (firstBrace !== -1 && lastBrace > firstBrace)
-                        ? rawAnswer.slice(firstBrace, lastBrace + 1)
-                        : rawAnswer;
 
                     if (firstBrace === -1 || lastBrace === -1) {
                         loadingBubble.textContent = rawAnswer || 'Празен отговор от AI.';
                         return;
                     }
 
+                    const jsonText = rawAnswer.slice(firstBrace, lastBrace + 1);
                     const q = JSON.parse(jsonText);
-                    if (fillQuestionCard(q)) {
-                        loadingBubble.innerHTML = formatMarkdown(`✅ Вмъкнах нов въпрос: **${q.text}**`);
+                    const inserted = fillQuestionCard(q);
+
+                    if (inserted) {
+                        const label = typeof inserted === 'string' ? inserted : '(полетата са попълнени)';
+                        loadingBubble.innerHTML = formatMarkdown(`✅ Вмъкнах нов въпрос: **${label}**`);
                     } else {
                         loadingBubble.textContent = 'Не успях да намеря новата карта за въпрос.';
                     }
