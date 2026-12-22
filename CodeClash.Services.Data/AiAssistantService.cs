@@ -79,7 +79,7 @@ public class AiAssistantService : IAiAssistantService
             try
             {
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                cts.CancelAfter(TimeSpan.FromSeconds(12));
+                cts.CancelAfter(TimeSpan.FromSeconds(mode == "teacher-question" ? 30 : 12));
 
                 using var response = await _httpClient.PostAsJsonAsync(url, payload, cts.Token);
 
