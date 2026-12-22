@@ -29,15 +29,17 @@ public class AiAssistantService : IAiAssistantService
 
         var primaryModel = _configuration["Gemini:Model"] ?? "gemini-3.8-flash";
         var fallbackModel = _configuration["Gemini:FallbackModel"] ?? "gemini-3.5-flash-lite";
-        var modelsToTry = primaryModel.Equals(fallbackModel, StringComparison.OrdinalIgnoreCase)
-            ? new[] { primaryModel }
-            : new[] { primaryModel, fallbackModel };
+        var modelsToTry = mode == "teacher-question"
+            ? new[] { fallbackModel, primaryModel }
+            : (primaryModel.Equals(fallbackModel, StringComparison.OrdinalIgnoreCase)
+                ? new[] { primaryModel }
+                : new[] { primaryModel, fallbackModel });
 
         var systemInstruction = mode == "student"
             ? "Ти си търпелив и ясен учебен AI асистент за ученици в платформата SmartTest. Обяснявай кратко, на български език, защо даден отговор е грешен и как се стига до верния. Не решавай вместо ученика по време на тест. Отговаряй кратко, стегнато и директно."
             : "Ти си експертен AI асистент за учители в платформата SmartTest. Помагай на български език за генериране на тестови въпроси (затворени и отворени), преформулиране на условия, предлагане на верни отговори и анализ на резултати. Отговаряй кратко, стегнато и директно.";
 
-        var fullPrompt = string.IsNullOrWhiteSpace(context)
+        var fullPrompt = (mode == "teacher-question" || string.IsNullOrWhiteSpace(context))
             ? prompt
             : $"Контекст:\n{context}\n\nВъпрос / Задача:\n{prompt}";
 
@@ -77,7 +79,7 @@ public class AiAssistantService : IAiAssistantService
             try
             {
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                cts.CancelAfter(TimeSpan.FromSeconds(25));
+                cts.CancelAfter(TimeSpan.FromSeconds(12));
 
                 using var response = await _httpClient.PostAsJsonAsync(url, payload, cts.Token);
 
