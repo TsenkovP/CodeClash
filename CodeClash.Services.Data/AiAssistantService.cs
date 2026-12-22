@@ -55,11 +55,18 @@ public class AiAssistantService : IAiAssistantService
                     parts = new[] { new { text = fullPrompt } }
                 }
             },
-            generationConfig = new
-            {
-                temperature = 0.6,
-                maxOutputTokens = 512
-            }
+            generationConfig = mode == "teacher-question"
+                ? (object)new
+                {
+                    temperature = 0.5,
+                    maxOutputTokens = 512,
+                    responseMimeType = "application/json"
+                }
+                : new
+                {
+                    temperature = 0.6,
+                    maxOutputTokens = 512
+                }
         };
 
         string? lastError = null;

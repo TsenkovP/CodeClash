@@ -159,12 +159,19 @@
                     });
 
                     const data = await res.json().catch(() => ({}));
-                    const raw = (data.answer || '').trim()
-                        .replace(/^```json\s*/i, '')
-                        .replace(/^```\s*/i, '')
-                        .replace(/```\s*$/, '');
+                    const rawAnswer = (data.answer || '').trim();
+                    const firstBrace = rawAnswer.indexOf('{');
+                    const lastBrace = rawAnswer.lastIndexOf('}');
+                    const jsonText = (firstBrace !== -1 && lastBrace > firstBrace)
+                        ? rawAnswer.slice(firstBrace, lastBrace + 1)
+                        : rawAnswer;
 
-                    const q = JSON.parse(raw);
+                    if (firstBrace === -1 || lastBrace === -1) {
+                        loadingBubble.textContent = rawAnswer || 'Празен отговор от AI.';
+                        return;
+                    }
+
+                    const q = JSON.parse(jsonText);
                     if (fillQuestionCard(q)) {
                         loadingBubble.innerHTML = formatMarkdown(`✅ Вмъкнах нов въпрос: **${q.text}**`);
                     } else {
