@@ -12,6 +12,30 @@
         const messages = document.getElementById('aiMessages');
         const sendBtn = document.getElementById('aiSendBtn');
 
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatMarkdown(text) {
+            let safe = escapeHtml(text);
+
+            // Inline code: `code`
+            safe = safe.replace(/`([^`]+)`/g, '<code class="px-1 rounded bg-light border text-dark">$1</code>');
+
+            // Bold: **text**
+            safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+            // Italic: *text* (only single asterisks not part of bold)
+            safe = safe.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>');
+
+            return safe;
+        }
+
         function appendMessage(text, isUser) {
             const bubble = document.createElement('div');
             bubble.className = isUser
@@ -19,7 +43,13 @@
                 : 'p-2 rounded bg-white border align-self-start';
             bubble.style.maxWidth = '90%';
             bubble.style.whiteSpace = 'pre-wrap';
-            bubble.textContent = text;
+
+            if (isUser) {
+                bubble.textContent = text;
+            } else {
+                bubble.innerHTML = formatMarkdown(text);
+            }
+
             messages.appendChild(bubble);
             messages.scrollTop = messages.scrollHeight;
             return bubble;
@@ -30,8 +60,7 @@
             const titleEl = document.querySelector('h1, h2, h3');
             const title = titleEl ? titleEl.textContent.trim() : '';
             const snippet = (main.innerText || '').slice(0, 800);
-            return title ? `${title}
-${snippet}` : snippet;
+            return title ? `${title}\n${snippet}` : snippet;
         }
 
         toggleBtn.addEventListener('click', () => {
@@ -67,7 +96,7 @@ ${snippet}` : snippet;
                 });
 
                 const data = await res.json().catch(() => ({}));
-                loadingBubble.textContent = data.answer || `Грешка (${res.status}).`;
+                loadingBubble.innerHTML = formatMarkdown(data.answer || `Грешка (${res.status}).`);
             } catch (err) {
                 loadingBubble.textContent = 'Грешка при връзката със сървъра.';
             } finally {
