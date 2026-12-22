@@ -53,7 +53,18 @@
     </div>
 </div>
 
-<h4 class="fw-bold mb-3">Детайлен разбор на въпросите</h4>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h4 class="fw-bold mb-3">Детайлен разбор на въпросите</h4>
+    @if (User.IsInRole(AdminRoleName) || User.IsInRole(JudgeRoleName))
+    {
+        <div class="d-flex align-items-center gap-2">
+            <span id="aiGradeAllStatus" class="small text-muted"></span>
+            <button type="button" id="btnAiGradeAll" class="btn btn-success btn-sm">
+                ✨ AI проверка на целия тест
+            </button>
+        </div>
+    }
+</div>
 
 @foreach (var q in Model.QuestionResults)
 {
@@ -99,15 +110,7 @@
                 </div>
             }
 
-            @if (User.IsInRole(AdminRoleName) || User.IsInRole(JudgeRoleName))
-{
-    <div class="mb-3 d-flex align-items-center gap-2">
-        <button type="button" id="btnAiGradeAll" class="btn btn-success btn-sm btn-ai-grade-all">
-            ✨ AI проверка на целия тест
-        </button>
-        <span id="aiGradeAllStatus" class="small text-muted"></span>
-    </div>
-}
+            
 
 @if (User.IsInRole(AdminRoleName) || User.IsInRole(JudgeRoleName))
             {
@@ -204,7 +207,7 @@
             if (commentBox) {
                 commentBox.classList.remove('text-muted');
                 commentBox.classList.add('text-danger');
-                commentBox.textContent = 'Не успях да получа оценка от AI. Опитай отново.';
+                commentBox.textContent = 'Грешка от AI: ' + (err && err.message ? err.message : 'Опитай отново.');
             }
             return false;
         } finally {
