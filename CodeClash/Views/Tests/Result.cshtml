@@ -109,6 +109,16 @@
                            class="form-control form-control-sm font-monospace" style="width: 75px;" />
                     <span class="small text-muted">/ @q.MaxPoints т.</span>
                     <button type="submit" class="btn btn-sm btn-outline-primary">Запази точките</button>
+                    <button type="button"
+                            class="btn btn-sm btn-outline-success btn-ai-grade"
+                            data-question="@q.QuestionText"
+                            data-code="@(q.CodeSnippet ?? "")"
+                            data-user-answer="@q.UserAnswer"
+                            data-correct-answer="@q.CorrectAnswer"
+                            data-max-points="@q.MaxPoints">
+                        ✨ AI предложение
+                    </button>
+                    <div class="w-100 small text-muted ai-grade-comment d-none mt-1"></div>
                 </form>
             }
         </div>
@@ -122,3 +132,70 @@
 
 @{ ViewData["AiMode"] = "student"; }
 @await Html.PartialAsync("_AiAssistantPartial")
+
+<script>
+(function () {
+    document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.btn-ai-grade');
+        if (!btn) return;
+
+        const form = btn.closest('form');
+        const pointsInput = form.querySelector('input[name="newPoints"]');
+        const commentBox = form.querySelector('.ai-grade-comment');
+        const maxPoints = Number(btn.dataset.maxPoints) || 0;
+
+        const prompt = [
+            `Въпрос: ${btn.dataset.question || ''}`,
+            btn.dataset.code ? `Код:
+${btn.dataset.code}` : '',
+            `Еталонен отговор: ${btn.dataset.correctAnswer || ''}`,
+            `Отговор на ученика: ${btn.dataset.userAnswer || ''}`,
+            `Максимални точки: ${maxPoints}`
+        ].filter(Boolean).join('
+');
+
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Оценявам...';
+        commentBox.classList.remove('d-none', 'text-danger');
+        commentBox.classList.add('text-muted');
+        commentBox.textContent = 'AI анализира отговора...';
+
+        try {
+            const res = await fetch('/Tests/AskAi', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    prompt: prompt,
+                    mode: 'teacher-grade',
+                    context: ''
+                })
+            });
+
+            const data = await res.json().catch(() => ({}));
+            const raw = (data.answer || '').trim();
+            const first = raw.indexOf('{');
+            const last = raw.lastIndexOf('}');
+            if (first === -1 || last === -1) {
+                throw new Error(raw || 'Празен отговор');
+            }
+
+            const parsed = JSON.parse(raw.slice(first, last + 1));
+            const rawPoints = Number(parsed.suggestedPoints ?? parsed.points ?? 0);
+            const safePoints = Math.max(0, Math.min(maxPoints, Math.round(rawPoints)));
+
+            if (pointsInput) {
+                pointsInput.value = safePoints;
+            }
+            commentBox.innerHTML = `<strong>AI предложение (${safePoints}/${maxPoints} т.):</strong> ${parsed.comment || ''}`;
+        } catch (err) {
+            commentBox.classList.remove('text-muted');
+            commentBox.classList.add('text-danger');
+            commentBox.textContent = 'Не успях да получа оценка от AI. Опитай отново.';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = originalText;
+        }
+    });
+})();
+</script>

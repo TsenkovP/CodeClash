@@ -264,6 +264,7 @@ public class TestsController : Controller
             {
                 "student" => "student",
                 "teacher-question" => "teacher-question",
+                "teacher-grade" => "teacher-grade",
                 _ => "teacher"
             };
 
