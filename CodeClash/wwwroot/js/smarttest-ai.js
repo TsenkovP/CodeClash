@@ -11,6 +11,12 @@
         const input = document.getElementById('aiPromptInput');
         const messages = document.getElementById('aiMessages');
         const sendBtn = document.getElementById('aiSendBtn');
+        const insertBtn = document.getElementById('aiInsertQuestionBtn');
+
+        // Показваме бутона за вмъкване само на страници с редактора (Create / Edit)
+        if (insertBtn && typeof window.addQuestionCard === 'function') {
+            insertBtn.classList.remove('d-none');
+        }
 
         function escapeHtml(text) {
             return text
@@ -23,16 +29,9 @@
 
         function formatMarkdown(text) {
             let safe = escapeHtml(text);
-
-            // Inline code: `code`
             safe = safe.replace(/`([^`]+)`/g, '<code class="px-1 rounded bg-light border text-dark">$1</code>');
-
-            // Bold: **text**
             safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-
-            // Italic: *text* (only single asterisks not part of bold)
             safe = safe.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>');
-
             return safe;
         }
 
@@ -63,6 +62,38 @@
             return title ? `${title}\n${snippet}` : snippet;
         }
 
+        function setField(card, suffix, value) {
+            if (value === undefined || value === null) return;
+            const el = card.querySelector(`[name$=".${suffix}"]`);
+            if (el) el.value = value;
+        }
+
+        function fillQuestionCard(q) {
+            const qType = q.type === 'OpenAnswer' ? 'OpenAnswer' : 'SingleChoice';
+            window.addQuestionCard(qType);
+
+            const cards = document.querySelectorAll('.create-q-card');
+            const card = cards[cards.length - 1];
+            if (!card) return false;
+
+            setField(card, 'Text', q.text || '');
+            setField(card, 'Points', q.points || 5);
+
+            if (qType === 'SingleChoice') {
+                setField(card, 'OptionA', q.optionA || '');
+                setField(card, 'OptionB', q.optionB || '');
+                setField(card, 'OptionC', q.optionC || '');
+                setField(card, 'OptionD', q.optionD || '');
+                setField(card, 'CorrectOptionIndex', String(q.correctOptionIndex ?? 0));
+                setField(card, 'Explanation', q.explanation || '');
+            } else {
+                setField(card, 'ExpectedOpenAnswer', q.expectedOpenAnswer || '');
+            }
+
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return true;
+        }
+
         toggleBtn.addEventListener('click', () => {
             panel.classList.toggle('d-none');
             if (!panel.classList.contains('d-none')) {
@@ -82,6 +113,7 @@
             appendMessage(prompt, true);
             input.value = '';
             sendBtn.disabled = true;
+            if (insertBtn) insertBtn.disabled = true;
             const loadingBubble = appendMessage('Мисля...', false);
 
             try {
@@ -101,8 +133,51 @@
                 loadingBubble.textContent = 'Грешка при връзката със сървъра.';
             } finally {
                 sendBtn.disabled = false;
+                if (insertBtn) insertBtn.disabled = false;
                 messages.scrollTop = messages.scrollHeight;
             }
         });
+
+        if (insertBtn) {
+            insertBtn.addEventListener('click', async () => {
+                const topic = input.value.trim() || 'цикли в C#';
+                appendMessage(`Генерирай и вмъкни въпрос: ${topic}`, true);
+                input.value = '';
+                sendBtn.disabled = true;
+                insertBtn.disabled = true;
+                const loadingBubble = appendMessage('Генерирам въпрос...', false);
+
+                try {
+                    const res = await fetch('/Tests/AskAi', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            prompt: `Създай 1 качествен тестов въпрос на тема: ${topic}`,
+                            mode: 'teacher-question',
+                            context: getPageContext()
+                        })
+                    });
+
+                    const data = await res.json().catch(() => ({}));
+                    const raw = (data.answer || '').trim()
+                        .replace(/^```json\s*/i, '')
+                        .replace(/^```\s*/i, '')
+                        .replace(/```\s*$/, '');
+
+                    const q = JSON.parse(raw);
+                    if (fillQuestionCard(q)) {
+                        loadingBubble.innerHTML = formatMarkdown(`✅ Вмъкнах нов въпрос: **${q.text}**`);
+                    } else {
+                        loadingBubble.textContent = 'Не успях да намеря новата карта за въпрос.';
+                    }
+                } catch (err) {
+                    loadingBubble.textContent = 'Не успях да разчета JSON отговора от AI. Опитай отново.';
+                } finally {
+                    sendBtn.disabled = false;
+                    insertBtn.disabled = false;
+                    messages.scrollTop = messages.scrollHeight;
+                }
+            });
+        }
     });
 })();

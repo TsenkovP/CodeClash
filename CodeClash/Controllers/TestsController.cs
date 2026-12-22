@@ -260,9 +260,12 @@ public class TestsController : Controller
                 return BadRequest(new { answer = "Моля, въведете въпрос." });
             }
 
-            var mode = string.Equals(request.Mode, "student", StringComparison.OrdinalIgnoreCase)
-                ? "student"
-                : "teacher";
+            var mode = request.Mode?.ToLowerInvariant() switch
+            {
+                "student" => "student",
+                "teacher-question" => "teacher-question",
+                _ => "teacher"
+            };
 
             var answer = await aiService.AskAsync(request.Prompt, mode, request.Context, cancellationToken);
             return Ok(new { answer });

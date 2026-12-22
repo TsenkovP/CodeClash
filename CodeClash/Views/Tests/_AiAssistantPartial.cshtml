@@ -25,6 +25,12 @@
             </div>
         </div>
         <div class="card-footer p-2 bg-white">
+            @if (aiMode == "teacher")
+            {
+                <button id="aiInsertQuestionBtn" type="button" class="btn btn-sm btn-outline-success w-100 mb-2 d-none">
+                    + Генерирай и вмъкни въпрос
+                </button>
+            }
             <form id="aiChatForm" class="d-flex gap-2">
                 <input id="aiPromptInput" type="text" class="form-control form-control-sm" placeholder="@aiPlaceholder" autocomplete="off" />
                 <button id="aiSendBtn" type="submit" class="btn btn-sm btn-primary">Прати</button>
