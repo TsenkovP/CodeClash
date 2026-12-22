@@ -194,7 +194,7 @@
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                            prompt: `Създай 1 качествен тестов въпрос на тема: ${topic}`,
+                            prompt: `${topic} (ако не е посочен брой, създай 1 качествен тестов въпрос)`,
                             mode: 'teacher-question',
                             context: getPageContext()
                         })
@@ -202,20 +202,34 @@
 
                     const data = await res.json().catch(() => ({}));
                     const rawAnswer = (data.answer || '').trim();
+                    const firstBracket = rawAnswer.indexOf('[');
+                    const lastBracket = rawAnswer.lastIndexOf(']');
                     const firstBrace = rawAnswer.indexOf('{');
                     const lastBrace = rawAnswer.lastIndexOf('}');
 
-                    if (firstBrace === -1 || lastBrace === -1) {
+                    let jsonText = '';
+                    if (firstBracket !== -1 && lastBracket > firstBracket && (firstBrace === -1 || firstBracket < firstBrace)) {
+                        jsonText = rawAnswer.slice(firstBracket, lastBracket + 1);
+                    } else if (firstBrace !== -1 && lastBrace > firstBrace) {
+                        jsonText = rawAnswer.slice(firstBrace, lastBrace + 1);
+                    } else {
                         loadingBubble.textContent = rawAnswer || 'Празен отговор от AI.';
                         return;
                     }
 
-                    const jsonText = rawAnswer.slice(firstBrace, lastBrace + 1);
-                    const q = JSON.parse(jsonText);
-                    const inserted = fillQuestionCard(q);
+                    const parsed = JSON.parse(jsonText);
+                    const questions = Array.isArray(parsed) ? parsed : [parsed];
+                    const insertedList = [];
 
-                    if (inserted) {
-                        loadingBubble.innerHTML = formatMarkdown(`✅ Вмъкнах нов въпрос: **${inserted}**`);
+                    for (const q of questions) {
+                        const resText = fillQuestionCard(q);
+                        if (resText) insertedList.push(resText);
+                    }
+
+                    if (insertedList.length === 1) {
+                        loadingBubble.innerHTML = formatMarkdown(`✅ Вмъкнах нов въпрос: **${insertedList[0]}**`);
+                    } else if (insertedList.length > 1) {
+                        loadingBubble.innerHTML = formatMarkdown(`✅ Вмъкнах **${insertedList.length}** нови въпроса.`);
                     } else {
                         loadingBubble.textContent = 'Не успях да намеря новата карта за въпрос.';
                     }

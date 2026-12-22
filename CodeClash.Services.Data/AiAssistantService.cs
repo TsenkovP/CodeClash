@@ -61,7 +61,7 @@ public class AiAssistantService : IAiAssistantService
                 ? (object)new
                 {
                     temperature = 0.5,
-                    maxOutputTokens = 512,
+                    maxOutputTokens = 2048,
                     responseMimeType = "application/json"
                 }
                 : new
