@@ -76,6 +76,20 @@
             return normalized;
         }
 
+        function extractText(val) {
+            if (val === undefined || val === null) return '';
+            if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+                return String(val);
+            }
+            if (typeof val === 'object') {
+                const o = normalizeKeys(val);
+                return String(
+                    o.text ?? o.value ?? o.label ?? o.option ?? o.answer ?? o.content ?? o.title ?? o.name ?? ''
+                );
+            }
+            return '';
+        }
+
         function fillQuestionCard(rawQ) {
             const q = normalizeKeys(rawQ);
             const rawType = String(q.type || 'SingleChoice').toLowerCase();
@@ -87,27 +101,39 @@
             const card = cards[cards.length - 1];
             if (!card) return false;
 
-            const text = q.text || q.question || q.prompt || q.title || '';
-            const points = q.points || 5;
+            const text = extractText(
+                q.text ?? q.question ?? q.questiontext ?? q.prompt ?? q.title ??
+                q.statement ?? q.body ?? q.content ?? q.description ?? q.task
+            );
+            const points = Number(q.points) || 5;
 
             setField(card, 'Text', text);
             setField(card, 'Points', points);
 
             if (qType === 'SingleChoice') {
                 const opts = Array.isArray(q.options) ? q.options : [];
-                setField(card, 'OptionA', q.optiona || q.a || opts[0] || '');
-                setField(card, 'OptionB', q.optionb || q.b || opts[1] || '');
-                setField(card, 'OptionC', q.optionc || q.c || opts[2] || '');
-                setField(card, 'OptionD', q.optiond || q.d || opts[3] || '');
-                const correctIdx = q.correctoptionindex ?? q.correctindex ?? q.correct ?? 0;
-                setField(card, 'CorrectOptionIndex', String(correctIdx));
-                setField(card, 'Explanation', q.explanation || q.rationale || '');
+                setField(card, 'OptionA', extractText(q.optiona ?? q.a ?? opts[0]));
+                setField(card, 'OptionB', extractText(q.optionb ?? q.b ?? opts[1]));
+                setField(card, 'OptionC', extractText(q.optionc ?? q.c ?? opts[2]));
+                setField(card, 'OptionD', extractText(q.optiond ?? q.d ?? opts[3]));
+
+                let correctIdx = q.correctoptionindex ?? q.correctindex ?? q.correct;
+                if (correctIdx === undefined && opts.length > 0) {
+                    const foundIdx = opts.findIndex(opt => {
+                        if (!opt || typeof opt !== 'object') return false;
+                        const o = normalizeKeys(opt);
+                        return o.iscorrect === true || o.correct === true;
+                    });
+                    correctIdx = foundIdx !== -1 ? foundIdx : 0;
+                }
+                setField(card, 'CorrectOptionIndex', String(correctIdx ?? 0));
+                setField(card, 'Explanation', extractText(q.explanation ?? q.rationale ?? q.note));
             } else {
-                setField(card, 'ExpectedOpenAnswer', q.expectedopenanswer || q.expectedanswer || q.answer || '');
+                setField(card, 'ExpectedOpenAnswer', extractText(q.expectedopenanswer ?? q.expectedanswer ?? q.answer));
             }
 
             card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            return text || true;
+            return text || `(липсва условие; ключове: ${Object.keys(rawQ || {}).join(', ')})`;
         }
 
         toggleBtn.addEventListener('click', () => {
@@ -189,8 +215,7 @@
                     const inserted = fillQuestionCard(q);
 
                     if (inserted) {
-                        const label = typeof inserted === 'string' ? inserted : '(полетата са попълнени)';
-                        loadingBubble.innerHTML = formatMarkdown(`✅ Вмъкнах нов въпрос: **${label}**`);
+                        loadingBubble.innerHTML = formatMarkdown(`✅ Вмъкнах нов въпрос: **${inserted}**`);
                     } else {
                         loadingBubble.textContent = 'Не успях да намеря новата карта за въпрос.';
                     }
