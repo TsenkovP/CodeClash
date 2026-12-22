@@ -237,10 +237,21 @@
 
             allBtn.disabled = true;
             let done = 0;
+            const sleep = (ms) => new Promise(r => setTimeout(r, ms));
             for (const btn of buttons) {
                 done++;
                 if (status) status.textContent = 'Проверявам въпрос ' + done + ' от ' + buttons.length + '...';
-                await gradeSingleButton(btn);
+                let ok = await gradeSingleButton(btn);
+                let retries = 0;
+                while (!ok && retries < 2) {
+                    retries++;
+                    if (status) status.textContent = 'Въпрос ' + done + ' е временно отказан — повторен опит ' + retries + '/2...';
+                    await sleep(3000);
+                    ok = await gradeSingleButton(btn);
+                }
+                if (done < buttons.length) {
+                    await sleep(1200);
+                }
             }
             if (status) status.textContent = 'Готово! Прегледай предложените точки и натисни „Запази точките“ за всеки въпрос.';
             allBtn.disabled = false;
