@@ -28,7 +28,7 @@ public class AiAssistantService : IAiAssistantService
         }
 
         var primaryModel = _configuration["Gemini:Model"] ?? "gemini-3.8-flash";
-        var fallbackModel = _configuration["Gemini:FallbackModel"] ?? "gemini-3.8-flash-lite";
+        var fallbackModel = _configuration["Gemini:FallbackModel"] ?? "gemini-3.5-flash-lite";
         var modelsToTry = primaryModel.Equals(fallbackModel, StringComparison.OrdinalIgnoreCase)
             ? new[] { primaryModel }
             : new[] { primaryModel, fallbackModel };
