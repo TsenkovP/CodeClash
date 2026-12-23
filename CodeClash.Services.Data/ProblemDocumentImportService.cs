@@ -253,7 +253,25 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
                           styleId.StartsWith("Title", StringComparison.OrdinalIgnoreCase) ||
                           styleId.Contains("Заглавие", StringComparison.OrdinalIgnoreCase)))
                 {
-                    sb.AppendLine($"### Задача: {text.TrimStart('*', ' ')}");
+                    string cleanHeading = text.TrimStart('*', ' ').Trim();
+                    bool isDocTitle = styleId.Equals("Title", StringComparison.OrdinalIgnoreCase);
+                    bool isSubSection = Regex.IsMatch(
+                        cleanHeading,
+                        @"^(Overview|Implementation|Details(\s+about.*)?|Requirements|Constraints|Input|Output|Examples?|Hints?|Note|Notes|Description|Structure|Testing|Bonus|Void\s+\w+\(.*\)|Implement\s+(void|int|bool|string|double)\s+\w+.*|IsEmpty|SwitchElements|Resize|Shrink|Shift.*)$",
+                        RegexOptions.IgnoreCase);
+
+                    if (isDocTitle)
+                    {
+                        sb.AppendLine($"[SECTION] {cleanHeading}");
+                    }
+                    else if (isSubSection)
+                    {
+                        sb.AppendLine(cleanHeading);
+                    }
+                    else
+                    {
+                        sb.AppendLine($"### Задача: {cleanHeading}");
+                    }
                 }
                 else
                 {
