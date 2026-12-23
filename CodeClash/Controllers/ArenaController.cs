@@ -273,4 +273,18 @@ public class ArenaController : Controller
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "CodeClash_Shablon_Zadachi.docx");
     }
+
+    [HttpGet]
+    public IActionResult DownloadTextTemplate(string type = "csharp")
+    {
+        string content = type.Equals("sql", StringComparison.OrdinalIgnoreCase)
+            ? "### Задача: Име на SQL задачата\nОписание на задачата и таблиците (напр. Employees(Id, FirstName, Salary)).\n\nВход:\nОписание на схемата и наличните данни.\n\nИзход:\nОчаквани колони и подредба.\n\nПримерен вход:\nSELECT FirstName, Salary FROM Employees WHERE Salary > 2000;\n\nПримерен изход:\nIvan | 2500.00\n"
+            : "### Задача: Име на C# задачата\nКратко и ясно условие на задачата.\n\nВход:\nОписание на входните данни.\n\nИзход:\nОписание на очаквания изход.\n\nОграничения:\nВреме: 1000 ms\n\nПримерен вход:\n3\n1 2 3\n\nПримерен изход:\n6\n";
+
+        string fileName = type.Equals("sql", StringComparison.OrdinalIgnoreCase)
+            ? "CodeClash_Shablon_SQL.txt"
+            : "CodeClash_Shablon_CSharp.txt";
+
+        return File(System.Text.Encoding.UTF8.GetBytes(content), "text/plain; charset=utf-8", fileName);
+    }
 }
