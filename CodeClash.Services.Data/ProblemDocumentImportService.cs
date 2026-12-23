@@ -871,48 +871,42 @@ public class ProblemDocumentImportService : IProblemDocumentImportService
         using (var doc = WordprocessingDocument.Create(ms, WordprocessingDocumentType.Document, true))
         {
             var mainPart = doc.AddMainDocumentPart();
-            mainPart.Document = new Document();
-            var body = mainPart.Document.AppendChild(new Body());
+            mainPart.Document = new Document(new Body());
+            var body = mainPart.Document.Body!;
 
-            string[] templateLines =
+            void AddLine(string text, bool bold = false)
             {
-                "Задача 1: Сума на две числа",
-                "Език: C#",
-                "Точки: 100",
-                "Условие:",
-                "Напишете програма, която прочита две цели числа от стандартния вход (на отделни редове) и отпечатва тяхната сума.",
-                "Начален код:",
-                "using System;",
-                "class Program { static void Main() { int a = int.Parse(Console.ReadLine()!); int b = int.Parse(Console.ReadLine()!); Console.WriteLine(a + b); } }",
-                "Вход:",
-                "4",
-                "7",
-                "Изход:",
-                "11",
-                "Скрит вход:",
-                "-15",
-                "25",
-                "Скрит изход:",
-                "10",
-                "",
-                "Задача 2: Отличници по информатика",
-                "Език: SQL",
-                "Точки: 100",
-                "Условие:",
-                "Изведете имената (Name) на всички ученици от таблица Students с оценка (Grade) по-голяма или равна на 5.50, подредени по азбучен ред.",
-                "SQL скрипт:",
-                "CREATE TABLE Students (Id INT, Name TEXT, Grade REAL); INSERT INTO Students VALUES (1, 'Борис', 5.20), (2, 'Анна', 6.00), (3, 'Виктор', 5.75);",
-                "Изход:",
-                "Анна",
-                "Виктор"
-            };
-
-            foreach (var line in templateLines)
-            {
-                var p = body.AppendChild(new Paragraph());
-                var r = p.AppendChild(new Run());
-                r.AppendChild(new Text(line) { Space = SpaceProcessingModeValues.Preserve });
+                var runProps = bold ? new RunProperties(new Bold()) : new RunProperties();
+                var run = new Run(runProps, new Text(text) { Space = SpaceProcessingModeValues.Preserve });
+                body.AppendChild(new Paragraph(run));
             }
+
+            AddLine("Задача 1: <Заглавие на C# задачата>", true);
+            AddLine("Език: C#");
+            AddLine("Точки: 100");
+            AddLine("Условие:", true);
+            AddLine("<Кратко и ясно условие на задачата.>");
+            AddLine("Начален код:", true);
+            AddLine("using System;");
+            AddLine("class Program { static void Main() { /* Вашият код тук */ } }");
+            AddLine("Вход:", true);
+            AddLine("<Описание или примерен вход>");
+            AddLine("Изход:", true);
+            AddLine("<Описание или очакван изход>");
+            AddLine("Скрит вход:", true);
+            AddLine("<Вход за скрит тест>");
+            AddLine("Скрит изход:", true);
+            AddLine("<Очакван изход за скрит тест>");
+            AddLine("");
+            AddLine("Задача 2: <Заглавие на SQL задачата>", true);
+            AddLine("Език: SQL");
+            AddLine("Точки: 100");
+            AddLine("Условие:", true);
+            AddLine("<Кратко условие и цел на SQL заявката.>");
+            AddLine("SQL скрипт:", true);
+            AddLine("<CREATE TABLE / INSERT скрипт или схема на таблиците>");
+            AddLine("Примерен изход:", true);
+            AddLine("<Колона1 | Колона2>");
 
             mainPart.Document.Save();
         }
